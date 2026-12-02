@@ -593,6 +593,9 @@ public partial class App : Application
     /// <summary>How long Quit waits for a recording to finish before exiting anyway.</summary>
     private static readonly TimeSpan QuitRecordingTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long Quit waits for the Recent list to finish saving before exiting anyway.</summary>
+    private static readonly TimeSpan QuitHistoryTimeout = TimeSpan.FromSeconds(3);
+
     private bool _quitting;
 
     public void Quit()
@@ -626,6 +629,8 @@ public partial class App : Application
                 Log.Error("Stopping the recording on exit failed", ex);
             }
         }
+        // Let a capture that is still being saved finish, so the last one isn't missing from Recent next time.
+        await Task.WhenAny(_history.FlushAsync(), Task.Delay(QuitHistoryTimeout));
         _recordBar?.Close();
         _hook?.Dispose();
         _ownership?.Dispose();
