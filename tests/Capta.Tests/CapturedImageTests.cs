@@ -128,4 +128,34 @@ public class CapturedImageTests
         var mid = big.GetPixel(1, 0) & 0xFF;
         Assert.InRange(mid, 50u, 80u); // 0.25 of the way to white
     }
+
+    [Fact]
+    public void Upscale2xGivesTheSameResultOnAllCoresAsAPlainLoop()
+    {
+        // The rows are done in parallel, so check a busy image against the same formula run row by row.
+        const int w = 17, h = 13;
+        var pixels = new byte[w * h * 4];
+        new Random(7).NextBytes(pixels);
+
+        var big = new CapturedImage(w, h, pixels).Upscale2x();
+
+        Assert.Equal((w * 2, h * 2), (big.Width, big.Height));
+        for (var y = 0; y < h * 2; y++)
+        for (var x = 0; x < w * 2; x++)
+        {
+            var sy = Math.Clamp((y + 0.5) / 2 - 0.5, 0, h - 1);
+            var sx = Math.Clamp((x + 0.5) / 2 - 0.5, 0, w - 1);
+            int y0 = (int)sy, y1 = Math.Min(y0 + 1, h - 1), x0 = (int)sx, x1 = Math.Min(x0 + 1, w - 1);
+            double fy = sy - y0, fx = sx - x0;
+            uint expected = 0;
+            for (var ch = 0; ch < 4; ch++)
+            {
+                double At(int px, int py) => pixels[(py * w + px) * 4 + ch];
+                var top = At(x0, y0) + (At(x1, y0) - At(x0, y0)) * fx;
+                var bottom = At(x0, y1) + (At(x1, y1) - At(x0, y1)) * fx;
+                expected |= (uint)(byte)Math.Round(top + (bottom - top) * fy) << (ch * 8);
+            }
+            Assert.Equal(expected, big.GetPixel(x, y));
+        }
+    }
 }
