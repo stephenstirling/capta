@@ -10,49 +10,49 @@ public static class Ocr
     /// <summary>The recognised text, one line per line, or null if there is none.</summary>
     public static async Task<string?> RecognizeAsync(CapturedImage image)
     {
-        var engine = OcrEngine.TryCreateFromUserProfileLanguages()
-            ?? throw new InvalidOperationException("No OCR language is installed. Add one in Settings > Time & language.");
-        using var bitmap = image.ToSoftwareBitmap();
-        var result = await engine.RecognizeAsync(bitmap);
-        var text = string.Join(Environment.NewLine, result.Lines.Select(l => l.Text));
+        var lines = await ReadAsync(image);
+        var text = string.Join(Environment.NewLine, lines.Select(l => l.Text));
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
-    /// <summary>Images up to this many pixels are read at twice their size (screen text at 100% is small).</summary>
-    private const int UpscaleBelowPixels = 8_000_000;
+    /// <summary>Every recognised word with where it is in the image (pixels), line by line.</summary>
+    public static async Task<IReadOnlyList<RecognizedLine>> RecognizeWordsAsync(CapturedImage original) =>
+        (await ReadAsync(original)).Select(l => l.Words).ToList();
+
+    /// <summary>A line as the engine wrote it, with the words in it. The text keeps the engine's own spacing (it has none between words in Chinese or Japanese).</summary>
+    private sealed record ReadLine(string Text, RecognizedLine Words);
 
     /// <summary>
-    /// Every recognised word with where it is in the image (pixels), line by line. Images bigger than
-    /// the engine's limit are read in equal tiles; a word on a tile's edge may be split.
+    /// Reads the image the same way for everything that needs its text, so copying text and saving it with
+    /// a capture are as good as checking for personal info. Images bigger than the engine's limit are read
+    /// in equal tiles; a word on a tile's edge may be split.
     /// </summary>
     /// <remarks>
     /// Text is read at 2x: at 100% display scaling, Windows OCR splits or drops words in 12-14 px screen
     /// text (an email address read as "jane.doe@example." and "com"). Positions are mapped back.
     /// </remarks>
-    public static async Task<IReadOnlyList<RecognizedLine>> RecognizeWordsAsync(CapturedImage original)
+    private static async Task<List<ReadLine>> ReadAsync(CapturedImage original)
     {
         var engine = OcrEngine.TryCreateFromUserProfileLanguages()
             ?? throw new InvalidOperationException("No OCR language is installed. Add one in Settings > Time & language.");
-        var scale = (long)original.Width * original.Height <= UpscaleBelowPixels ? 2 : 1;
+        var plan = OcrPlan.For(original.Width, original.Height, (int)OcrEngine.MaxImageDimension);
+        var scale = plan.Scale;
         var image = scale == 2 ? await Task.Run(original.Upscale2x) : original;
-        var max = (int)OcrEngine.MaxImageDimension;
-        int columns = (image.Width + max - 1) / max, rows = (image.Height + max - 1) / max;
-        int tileWidth = (image.Width + columns - 1) / columns, tileHeight = (image.Height + rows - 1) / rows;
 
-        var lines = new List<RecognizedLine>();
-        for (var row = 0; row < rows; row++)
-        for (var column = 0; column < columns; column++)
+        var lines = new List<ReadLine>();
+        for (var row = 0; row < plan.Rows; row++)
+        for (var column = 0; column < plan.Columns; column++)
         {
-            var (x, y) = (column * tileWidth, row * tileHeight);
-            var tile = columns * rows == 1 ? image : image.Crop(new RectInt32(x, y, tileWidth, tileHeight));
+            var (x, y) = (column * plan.TileWidth, row * plan.TileHeight);
+            var tile = plan.Tiles == 1 ? image : image.Crop(new RectInt32(x, y, plan.TileWidth, plan.TileHeight));
             using var bitmap = tile.ToSoftwareBitmap();
             var result = await engine.RecognizeAsync(bitmap);
             foreach (var line in result.Lines)
-                lines.Add(new RecognizedLine(line.Words
+                lines.Add(new ReadLine(line.Text, new RecognizedLine(line.Words
                     .Select(w => new RecognizedWord(w.Text,
                         (x + w.BoundingRect.X) / scale, (y + w.BoundingRect.Y) / scale,
                         w.BoundingRect.Width / scale, w.BoundingRect.Height / scale))
-                    .ToList()));
+                    .ToList())));
         }
         return lines;
     }

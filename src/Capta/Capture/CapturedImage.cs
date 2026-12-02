@@ -131,7 +131,8 @@ public sealed class CapturedImage
     {
         int w = Width * 2, h = Height * 2;
         var dst = new byte[w * h * 4];
-        for (var y = 0; y < h; y++)
+        // Rows are independent, so they are done on all cores: this runs before every OCR of a screenshot.
+        Parallel.For(0, h, y =>
         {
             // Source position of this pixel's centre, clamped to the edge pixels.
             var sy = Math.Clamp((y + 0.5) / 2 - 0.5, 0, Height - 1);
@@ -151,7 +152,7 @@ public sealed class CapturedImage
                     dst[o + ch] = (byte)Math.Round(top + (bottom - top) * fy);
                 }
             }
-        }
+        });
         return new CapturedImage(w, h, dst);
     }
 

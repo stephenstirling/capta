@@ -23,18 +23,22 @@ public sealed class CaptureHistory
     private readonly List<CaptureResult> _items = [];
     private readonly Dictionary<CaptureResult, string> _files = new(ReferenceEqualityComparer.Instance);
     private readonly SemaphoreSlim _io = new(1, 1);
+    private readonly CoalescingWorker _saver;
     private readonly string _folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Recent");
 
     private string IndexPath => Path.Combine(_folder, "index.json");
 
+    public CaptureHistory() => _saver = new CoalescingWorker(PersistAsync, ex => Log.Error("Couldn't save recent captures", ex));
+
     public IReadOnlyList<CaptureResult> Items => _items;
 
+    /// <summary>Adds a capture to the front of the list. Call from the UI thread; the files are written in the background.</summary>
     public void Add(CaptureResult result)
     {
         _items.Insert(0, result);
         if (_items.Count > Capacity)
             _items.RemoveRange(Capacity, _items.Count - Capacity);
-        _ = PersistAsync(result);
+        _saver.Request();
     }
 
     /// <summary>Loads the list saved by a previous run. Missing or damaged files are skipped.</summary>
@@ -84,44 +88,80 @@ public sealed class CaptureHistory
     }
 
     /// <summary>Re-writes the index (e.g. after a capture is saved and gains a path).</summary>
-    public void Update() => _ = PersistAsync(null);
+    public void Update() => _saver.Request();
 
-    private async Task PersistAsync(CaptureResult? added)
+    /// <summary>Completes once the saves requested so far have finished; used at exit so the last capture isn't lost.</summary>
+    public Task FlushAsync() => _saver.FlushAsync();
+
+    /// <summary>
+    /// Writes whatever is out of date: the PNG of each listed capture that has none yet, then the index, then removes
+    /// files that fell off the list. Requests made while this runs are folded into one more pass, so a burst of captures
+    /// encodes each image once, skips ones already pushed off the list, and rewrites the index a few times, not once each.
+    /// </summary>
+    private async Task PersistAsync()
     {
         await _io.WaitAsync();
         try
         {
             Directory.CreateDirectory(_folder);
-            if (added is not null && IsListed(added))
+
+            // The list can change while an image is encoding, so work from a copy and re-check each item.
+            foreach (var item in _items.ToList())
             {
-                var name = $"{added.CapturedAt.UtcTicks}.png";
-                using (var png = await ImageExport.EncodePngAsync(added.Image))
-                await using (var file = File.Create(Path.Combine(_folder, name)))
-                    await png.AsStreamForRead().CopyToAsync(file);
-                _files[added] = name;
+                if (!IsListed(item) || _files.ContainsKey(item)) continue;
+                try
+                {
+                    var name = $"{item.CapturedAt.UtcTicks}.png";
+                    await WriteAtomicAsync(Path.Combine(_folder, name), async file =>
+                    {
+                        using var png = await ImageExport.EncodePngAsync(item.Image);
+                        await png.AsStreamForRead().CopyToAsync(file);
+                    });
+                    _files[item] = name;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Couldn't save a recent capture's image", ex); // the rest of the list is still saved
+                }
             }
 
+            // With Redact personal info on, the saved index shouldn't keep an email address or number that a window title shows.
+            var redact = Settings.AutoRedact;
             var entries = _items.Where(_files.ContainsKey).Select(r => new Entry(
                 _files[r], r.Mode, r.WasHdr, r.ScreenBounds.X, r.ScreenBounds.Y, r.ScreenBounds.Width, r.ScreenBounds.Height,
-                r.CapturedAt, r.SourceApp, r.WindowTitle, r.SavedPath, r.VideoPath, (long)r.VideoLength.TotalMilliseconds)).ToList();
-            await File.WriteAllTextAsync(IndexPath, JsonSerializer.Serialize(entries, CaptaJson.Default.ListEntry));
+                r.CapturedAt, r.SourceApp, redact ? PersonalInfo.Scrub(r.WindowTitle) : r.WindowTitle, r.SavedPath, r.VideoPath,
+                (long)r.VideoLength.TotalMilliseconds)).ToList();
+            var json = JsonSerializer.Serialize(entries, CaptaJson.Default.ListEntry);
+            await WriteAtomicAsync(IndexPath, async file => await file.WriteAsync(System.Text.Encoding.UTF8.GetBytes(json)));
 
-            // Drop images that fell off the list.
+            // Drop images that fell off the list, and any half-written file left by an earlier exit.
             var keep = entries.Select(e => e.File).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var stale in _files.Where(kv => !IsListed(kv.Key)).Select(kv => kv.Key).ToList())
                 _files.Remove(stale);
-            foreach (var path in Directory.EnumerateFiles(_folder, "*.png"))
-                if (!keep.Contains(Path.GetFileName(path)))
+            foreach (var path in Directory.EnumerateFiles(_folder).ToList())
+            {
+                var ext = Path.GetExtension(path);
+                var orphanImage = ext.Equals(".png", StringComparison.OrdinalIgnoreCase) && !keep.Contains(Path.GetFileName(path));
+                if (orphanImage || ext.Equals(".tmp", StringComparison.OrdinalIgnoreCase))
                     File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Couldn't save recent captures", ex);
+            }
         }
         finally
         {
             _io.Release();
         }
+    }
+
+    /// <summary>
+    /// Writes to a temporary file and moves it into place, so quitting or crashing mid-write can't leave a truncated
+    /// file (a cut-off index.json would lose the whole list on the next start).
+    /// </summary>
+    private static async Task WriteAtomicAsync(string path, Func<FileStream, Task> write)
+    {
+        var temp = path + ".tmp";
+        await using (var file = File.Create(temp))
+            await write(file);
+        File.Move(temp, path, overwrite: true);
     }
 
     private bool IsListed(CaptureResult r) => _items.Any(i => ReferenceEquals(i, r));
