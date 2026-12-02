@@ -149,7 +149,7 @@ public static partial class PersonalInfo
         {
             foreach (var m in matches)
             {
-                Capture span = group is null ? m : m.Groups[group];
+                System.Text.RegularExpressions.Capture span = group is null ? m : m.Groups[group];
                 var value = span.Value.Trim();
                 if (accept is not null && !accept(value)) continue;
                 var (start, end) = (span.Index, span.Index + span.Length);
