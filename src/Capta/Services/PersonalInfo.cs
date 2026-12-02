@@ -9,6 +9,9 @@ public enum PersonalInfoKind
     Email,
     Phone,
     Number,
+    Ssn,
+    Iban,
+    Secret,
 }
 
 /// <summary>One word of recognised text, in image pixels.</summary>
@@ -25,15 +28,21 @@ public sealed record PersonalInfoMatch(PersonalInfoKind Kind, string Text, RectI
     {
         PersonalInfoKind.Email => "Email address",
         PersonalInfoKind.Phone => "Phone number",
+        PersonalInfoKind.Ssn => "Social Security number",
+        PersonalInfoKind.Iban => "Bank account number (IBAN)",
+        PersonalInfoKind.Secret => "Password or access key",
         _ => "Long number",
     };
 }
 
 /// <summary>
-/// Finds email addresses, phone numbers and long digit runs (13 or more digits: card, account and ID
-/// numbers) in recognised text, so they can be covered before a capture leaves Capta. It only looks at the
-/// text OCR found, so it can miss what OCR misreads, and it will cover some numbers that aren't
-/// personal: that's why the card offers Review and Undo.
+/// Finds email addresses, phone numbers, long digit runs (13 or more digits: card, account and ID numbers),
+/// US Social Security numbers, IBANs (checked, so ordinary text isn't taken for one), and passwords and
+/// access keys (well-known token formats, and values after "password:" or "token=") in recognised text, so
+/// they can be covered before a capture leaves Capta. It only looks at the text OCR found, so it can miss
+/// what OCR misreads, and it will cover some things that aren't personal (any number shaped like an SSN, for
+/// one): that's why the card offers Review and Undo. Street addresses are not covered: they have no reliable
+/// shape to find.
 /// </summary>
 public static partial class PersonalInfo
 {
@@ -55,6 +64,26 @@ public static partial class PersonalInfo
     // look-alikes (IP addresses, dates) are checked afterwards.
     [GeneratedRegex(@"(?<![\w.\-])(?:\+?\d{1,3}[\s.\-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.\-]?\d{3,4}[\s.\-]?\d{3,4}(?!\w)")]
     private static partial Regex PhonePattern();
+
+    // 123-45-6789 or 123 45 6789 (the same separator twice), leaving out the area, group and serial numbers
+    // the SSA never issues (000, 666, 900-999; group 00; serial 0000). Not a bare run of nine digits: too
+    // many other things look like that.
+    [GeneratedRegex(@"(?<![\d\-])(?!000|666|9\d\d)\d{3}([\- ])(?!00)\d{2}\1(?!0000)\d{4}(?![\d\-])")]
+    private static partial Regex SsnPattern();
+
+    // Two letters, two check digits, then groups of four (DE89 3704 0044 0532 0130 00, or run together).
+    // The check digits are verified afterwards.
+    [GeneratedRegex(@"(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?(?![A-Za-z0-9])")]
+    private static partial Regex IbanPattern();
+
+    // Tokens that identify themselves: AWS, GitHub, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs,
+    // a private key header, and bearer tokens.
+    [GeneratedRegex(@"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,255}\b|\bgithub_pat_[A-Za-z0-9_]{22,255}\b|\bxox[baprs]-[A-Za-z0-9\-]{10,}|\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b|\bAIza[0-9A-Za-z_\-]{35}\b|\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9._~+/=\-]{20,}")]
+    private static partial Regex SecretPattern();
+
+    // password: hunter2hunter2, API_KEY=..., token = ...: only the value is covered.
+    [GeneratedRegex(@"(?i)\b(?:password|passwd|pwd|secret|api[_\- ]?key|access[_\- ]?key|auth[_\- ]?token|token)\b\s*[:=]\s*(?<value>\S{6,})")]
+    private static partial Regex KeyedSecretPattern();
 
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{1,3}){3}$")]
     private static partial Regex Ipv4Pattern();
@@ -116,18 +145,23 @@ public static partial class PersonalInfo
     {
         // Earlier kinds win where matches overlap: a card number is also phone-shaped.
         var taken = new List<(int Start, int End, PersonalInfoKind Kind)>();
-        void Take(PersonalInfoKind kind, IEnumerable<Match> matches, Func<string, bool>? accept = null)
+        void Take(PersonalInfoKind kind, IEnumerable<Match> matches, Func<string, bool>? accept = null, string? group = null)
         {
             foreach (var m in matches)
             {
-                var value = m.Value.Trim();
+                Capture span = group is null ? m : m.Groups[group];
+                var value = span.Value.Trim();
                 if (accept is not null && !accept(value)) continue;
-                var (start, end) = (m.Index, m.Index + m.Length);
+                var (start, end) = (span.Index, span.Index + span.Length);
                 if (taken.Any(t => start < t.End && end > t.Start)) continue;
                 taken.Add((start, end, kind));
             }
         }
         Take(PersonalInfoKind.Email, EmailPattern().Matches(s));
+        Take(PersonalInfoKind.Secret, SecretPattern().Matches(s));
+        Take(PersonalInfoKind.Secret, KeyedSecretPattern().Matches(s), group: "value");
+        Take(PersonalInfoKind.Iban, IbanPattern().Matches(s), IsValidIban);
+        Take(PersonalInfoKind.Ssn, SsnPattern().Matches(n));
         Take(PersonalInfoKind.Number, LongNumberPattern().Matches(n));
         Take(PersonalInfoKind.Phone, PhonePattern().Matches(n), IsPhone);
         return taken;
@@ -197,6 +231,27 @@ public static partial class PersonalInfo
             && !IsoDatePattern().IsMatch(value);
     }
 
+    /// <summary>The IBAN check: 15 to 34 characters, and the digits (letters as 10 to 35) leave 1 when divided by 97.</summary>
+    private static bool IsValidIban(string value)
+    {
+        var iban = value.Replace(" ", "");
+        if (iban.Length is < 15 or > 34) return false;
+        var rearranged = iban[4..] + iban[..4];
+        var remainder = 0;
+        foreach (var c in rearranged)
+        {
+            int digit = c switch
+            {
+                >= '0' and <= '9' => c - '0',
+                >= 'A' and <= 'Z' => c - 'A' + 10,
+                _ => -1,
+            };
+            if (digit < 0) return false;
+            remainder = digit < 10 ? (remainder * 10 + digit) % 97 : (remainder * 100 + digit) % 97;
+        }
+        return remainder == 1;
+    }
+
     private static RectInt32 Union(List<RecognizedWord> words)
     {
         var x0 = words.Min(w => w.X);
@@ -214,7 +269,7 @@ public static partial class PersonalInfo
     public static string Describe(IReadOnlyList<PersonalInfoMatch> matches)
     {
         var parts = new List<string>();
-        foreach (var kind in new[] { PersonalInfoKind.Email, PersonalInfoKind.Phone, PersonalInfoKind.Number })
+        foreach (var kind in Enum.GetValues<PersonalInfoKind>())
         {
             var n = matches.Count(m => m.Kind == kind);
             if (n == 0) continue;
@@ -222,6 +277,9 @@ public static partial class PersonalInfo
             {
                 PersonalInfoKind.Email => n == 1 ? "1 email address" : $"{n} email addresses",
                 PersonalInfoKind.Phone => n == 1 ? "1 phone number" : $"{n} phone numbers",
+                PersonalInfoKind.Ssn => n == 1 ? "1 Social Security number" : $"{n} Social Security numbers",
+                PersonalInfoKind.Iban => n == 1 ? "1 bank account number" : $"{n} bank account numbers",
+                PersonalInfoKind.Secret => n == 1 ? "1 password or access key" : $"{n} passwords or access keys",
                 _ => n == 1 ? "1 long number" : $"{n} long numbers",
             });
         }

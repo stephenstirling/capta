@@ -104,6 +104,12 @@ public class PersonalInfoTests
     [InlineData("Order 1234567")]
     [InlineData("Page 42 of 300")]
     [InlineData("name at example dot com")]
+    [InlineData("task-force members")]
+    [InlineData("Enter your password")]
+    [InlineData("Reset your password: click here")]
+    [InlineData("SSN: not provided")]
+    [InlineData("order 123-45-678")]
+    [InlineData("ref 1234-56-7890")]
     public void IgnoresThingsThatOnlyLookLikeNumbersOrEmails(string text) =>
         Assert.Empty(Find(text));
 
@@ -193,6 +199,10 @@ public class PersonalInfoTests
     [InlineData("Call +1 555 123 4567 - Contacts", "Call [redacted] - Contacts")]
     [InlineData("Card 4111 1111 1111 1111", "Card [redacted]")]
     [InlineData("a@example.com and b@example.org", "[redacted] and [redacted]")]
+    [InlineData("AWS AKIAIOSFODNN7EXAMPLE console", "AWS [redacted] console")]
+    [InlineData("Inbox - token=abcdef123456 - Mail", "Inbox - token=[redacted] - Mail")]
+    [InlineData("SSN 123-45-6789 form", "SSN [redacted] form")]
+    [InlineData("IBAN DE89 3704 0044 0532 0130 00 ok", "IBAN [redacted] ok")]
     public void ScrubReplacesPersonalInfoInPlainText(string title, string expected) =>
         Assert.Equal(expected, PersonalInfo.Scrub(title));
 
@@ -206,4 +216,86 @@ public class PersonalInfoTests
 
     [Fact]
     public void ScrubPassesNullThrough() => Assert.Null(PersonalInfo.Scrub(null));
+
+    [Theory]
+    [InlineData("SSN 123-45-6789", "123-45-6789")]
+    [InlineData("SSN 123 45 6789", "123 45 6789")]
+    public void FindsASocialSecurityNumber(string line, string expected)
+    {
+        var match = Assert.Single(Find(line));
+
+        Assert.Equal(PersonalInfoKind.Ssn, match.Kind);
+        Assert.Equal(expected, match.Text);
+        Assert.Equal("Social Security number", match.Label);
+    }
+
+    [Theory]
+    [InlineData("000-12-3456")]  // area 000 is never issued
+    [InlineData("666-12-3456")]
+    [InlineData("900-12-3456")]  // 900-999 are never issued
+    [InlineData("123-00-4567")]  // group 00
+    [InlineData("123-45-0000")]  // serial 0000
+    public void IgnoresNumbersTheSsaNeverIssues(string text) =>
+        Assert.Empty(Find(text));
+
+    [Theory]
+    [InlineData("IBAN DE89 3704 0044 0532 0130 00", "DE89 3704 0044 0532 0130 00")]
+    [InlineData("GB82WEST12345698765432", "GB82WEST12345698765432")]
+    [InlineData("IBAN: FR14 2004 1010 0505 0001 3M02 606", "FR14 2004 1010 0505 0001 3M02 606")]
+    public void FindsAnIbanWithValidCheckDigits(string line, string expected)
+    {
+        var match = Assert.Single(Find(line));
+
+        Assert.Equal(PersonalInfoKind.Iban, match.Kind);
+        Assert.Equal(expected, match.Text);
+    }
+
+    [Fact]
+    public void DoesNotTakeAnIbanShapedStringWithBadCheckDigitsForAnIban()
+    {
+        // The digits are still a long number, so they are covered, just not as an IBAN.
+        var matches = Find("DE89 3704 0044 0532 0130 01");
+
+        Assert.DoesNotContain(matches, m => m.Kind == PersonalInfoKind.Iban);
+        Assert.Contains(matches, m => m.Kind == PersonalInfoKind.Number);
+    }
+
+    [Theory]
+    [InlineData("key AKIAIOSFODNN7EXAMPLE here", "AKIAIOSFODNN7EXAMPLE")]
+    [InlineData("ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("sk-ant-api03-abcdefghijklmnopqrstuvwx", "sk-ant-api03-abcdefghijklmnopqrstuvwx")]
+    [InlineData("xoxb-1234567890-abcdefghij", "xoxb-1234567890-abcdefghij")]
+    [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U")]
+    [InlineData("Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456", "Bearer abcdefghijklmnopqrstuvwxyz123456")]
+    [InlineData("-----BEGIN RSA PRIVATE KEY-----", "-----BEGIN RSA PRIVATE KEY-----")]
+    public void FindsAnAccessKeyOrToken(string line, string expected)
+    {
+        var match = Assert.Single(Find(line));
+
+        Assert.Equal(PersonalInfoKind.Secret, match.Kind);
+        Assert.Equal(expected, match.Text);
+        Assert.Equal("Password or access key", match.Label);
+    }
+
+    [Theory]
+    [InlineData("password: hunter2hunter2", "hunter2hunter2")]
+    [InlineData("API_KEY=abcd1234efgh", "abcd1234efgh")]
+    public void CoversOnlyTheValueAfterAPasswordOrKeyLabel(string line, string expected)
+    {
+        var match = Assert.Single(Find(line));
+
+        Assert.Equal(PersonalInfoKind.Secret, match.Kind);
+        Assert.Equal(expected, match.Text);
+    }
+
+    [Fact]
+    public void DescribesTheNewKinds()
+    {
+        var matches = Find("SSN 123-45-6789", "IBAN DE89 3704 0044 0532 0130 00", "password: hunter2hunter2", "token=abcdef123456");
+
+        Assert.Equal(
+            "1 Social Security number, 1 bank account number, 2 passwords or access keys",
+            PersonalInfo.Describe(matches));
+    }
 }
