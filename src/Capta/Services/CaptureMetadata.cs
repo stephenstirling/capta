@@ -37,7 +37,8 @@ public sealed record CaptureMetadata(
             Mode: result.Mode.ToString(),
             CapturedAt: result.CapturedAt,
             SourceApp: result.SourceApp,
-            WindowTitle: result.WindowTitle,
+            // The image's personal info is covered by Redact personal info, but the title travels as text.
+            WindowTitle: Settings.AutoRedact ? PersonalInfo.Scrub(result.WindowTitle) : result.WindowTitle,
             Width: result.Image.Width,
             Height: result.Image.Height,
             ToneMappedFromHdr: result.WasHdr,

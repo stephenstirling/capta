@@ -295,8 +295,16 @@ public partial class App : Application
             _tray?.ShowError("Couldn't copy to the clipboard", ex.Message);
         }
 
-        _history.Add(result);
-        ShowCard(result, copied, status);
+        try
+        {
+            _history.Add(result);
+            ShowCard(result, copied, status);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Showing the capture card failed", ex);
+            _tray?.ShowError("Couldn't show the capture", ex.Message);
+        }
         await SendToOculaIfEnabledAsync(result);
     }
 
@@ -396,8 +404,7 @@ public partial class App : Application
         {
             Log.Error("Recording failed to start", ex);
             _tray?.ShowError("Couldn't start recording", ex.Message);
-            if (_recorder is not null) await _recorder.DisposeAsync();
-            _recorder = null;
+            await ReleaseRecorderAsync();
         }
         finally
         {
@@ -447,12 +454,22 @@ public partial class App : Application
         {
             Log.Error("Recording failed", ex);
             _tray?.ShowError("Recording failed", ex.Message);
-            _recorder = null;
+            await ReleaseRecorderAsync();
         }
         finally
         {
             _recordingBusy = false;
         }
+    }
+
+    /// <summary>Disposes the recorder after a failure, so its capture session and GPU resources aren't left behind.</summary>
+    private async Task ReleaseRecorderAsync()
+    {
+        var recorder = _recorder;
+        _recorder = null;
+        if (recorder is null) return;
+        try { await recorder.DisposeAsync(); }
+        catch (Exception ex) { Log.Error("Releasing the recorder failed", ex); }
     }
 
     public void ShowCard(CaptureResult result, bool copied = false, string? status = null, bool success = true)
@@ -473,15 +490,30 @@ public partial class App : Application
 
     private async void Pin(CaptureResult result)
     {
-        var pin = new PinWindow(result);
-        _pins.Add(pin);
-        pin.ClickThroughChanged += _ => UpdateClickThroughItem();
-        pin.Closed += (_, _) =>
+        PinWindow? pin = null;
+        try
         {
-            _pins.Remove(pin);
-            UpdateClickThroughItem();
-        };
-        await pin.ShowAsync();
+            pin = new PinWindow(result);
+            _pins.Add(pin);
+            pin.ClickThroughChanged += _ => UpdateClickThroughItem();
+            var created = pin;
+            pin.Closed += (_, _) =>
+            {
+                _pins.Remove(created);
+                UpdateClickThroughItem();
+            };
+            await pin.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Pinning the capture failed", ex);
+            if (pin is not null)
+            {
+                _pins.Remove(pin);
+                try { pin.Close(); } catch (Exception closeEx) { Log.Info($"Closing the failed pin: {closeEx.Message}"); }
+            }
+            _tray?.ShowError("Couldn't pin the capture", ex.Message);
+        }
     }
 
     /// <summary>C in the overlay: copy the colour's hex code and pin it as a chip.</summary>
@@ -579,14 +611,47 @@ public partial class App : Application
         Quit();
     }
 
+    /// <summary>How long Quit waits for a recording to finish before exiting anyway.</summary>
+    private static readonly TimeSpan QuitRecordingTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long Quit waits for the Recent list to finish saving before exiting anyway.</summary>
+    private static readonly TimeSpan QuitHistoryTimeout = TimeSpan.FromSeconds(3);
+
+    private bool _quitting;
+
     public void Quit()
     {
-        if (_recorder is not null)
+        if (_quitting) return;
+        _quitting = true;
+        _ = QuitAsync();
+    }
+
+    private async Task QuitAsync()
+    {
+        // Finish the recording file so it stays playable. This is awaited rather than blocked on: the UI
+        // thread has a synchronization context, so waiting on StopAsync here could deadlock, and a stuck
+        // encoder must not stop Capta from exiting.
+        if (_recorder is { } recorder)
         {
-            // Finish the file so it stays playable.
-            try { _recorder.StopAsync().GetAwaiter().GetResult(); }
-            catch (Exception ex) { Log.Error("Stopping the recording on exit failed", ex); }
+            try
+            {
+                var stop = recorder.StopAsync();
+                if (await Task.WhenAny(stop, Task.Delay(QuitRecordingTimeout)) == stop)
+                    await stop;
+                else
+                {
+                    Log.Info("Stopping the recording on exit timed out; exiting anyway");
+                    _ = stop.ContinueWith(t => Log.Error("Stopping the recording on exit failed", t.Exception),
+                        TaskContinuationOptions.OnlyOnFaulted);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Stopping the recording on exit failed", ex);
+            }
         }
+        // Let a capture that is still being saved finish, so the last one isn't missing from Recent next time.
+        await Task.WhenAny(_history.FlushAsync(), Task.Delay(QuitHistoryTimeout));
         _recordBar?.Close();
         _hook?.Dispose();
         _ownership?.Dispose();
