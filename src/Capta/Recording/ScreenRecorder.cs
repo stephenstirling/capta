@@ -334,7 +334,12 @@ public sealed class ScreenRecorder : IAsyncDisposable
     }
 
     /// <summary>Stops recording and finishes the file. Returns the length recorded.</summary>
-    public async Task<TimeSpan> StopAsync()
+    private Task<TimeSpan>? _stopTask;
+
+    /// <summary>Finishes the recording file. Safe to call more than once (Quit and Stop can overlap): later calls share the first.</summary>
+    public Task<TimeSpan> StopAsync() => _stopTask ??= StopCoreAsync();
+
+    private async Task<TimeSpan> StopCoreAsync()
     {
         var length = _timeline.Elapsed;
         _stop.Cancel();
