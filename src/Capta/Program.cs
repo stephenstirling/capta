@@ -20,9 +20,10 @@ public static class Program
         Capta.Services.Log.Info($"Starting (pid {Environment.ProcessId})");
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
-        if (RedirectToExistingInstance())
+        var quit = args.Any(a => Capta.Services.LaunchSwitches.AsksToQuit(a));
+        if (RedirectToExistingInstance(quit))
         {
-            Capta.Services.Log.Info("Redirected activation to the running instance");
+            Capta.Services.Log.Info(quit ? "Quit requested; handed to the running instance, or nothing was running" : "Redirected activation to the running instance");
             return 0;
         }
 
@@ -35,12 +36,14 @@ public static class Program
         return 0;
     }
 
-    private static bool RedirectToExistingInstance()
+    /// <summary>True when this launch is finished: it was handed to the running copy, or it only asked to quit and none is running.</summary>
+    private static bool RedirectToExistingInstance(bool quit)
     {
         var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
         var main = AppInstance.FindOrRegisterForKey(InstanceKey);
         if (main.IsCurrent)
         {
+            if (quit) return true;
             main.Activated += (_, e) => App.Current?.OnRedirectedActivation(e);
             return false;
         }
