@@ -587,7 +587,28 @@ public partial class App : Application
     /// <summary>Called on a background thread when a second instance redirects to us.</summary>
     internal void OnRedirectedActivation(AppActivationArguments args)
     {
+        if (args.Kind == ExtendedActivationKind.Launch
+            && args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch
+            && LaunchSwitches.AsksToQuit(launch.Arguments))
+        {
+            Dispatcher.TryEnqueue(QuitForUpdate);
+            return;
+        }
         Dispatcher.TryEnqueue(ShowToolbar);
+    }
+
+    /// <summary>
+    /// <c>Capta.exe --quit</c> (Integra, before an update). Never ends a recording in progress: the update waits and
+    /// Integra reports Capta as still running.
+    /// </summary>
+    private void QuitForUpdate()
+    {
+        if (_recorder is not null || _recordingBusy)
+        {
+            Log.Info("Ignoring --quit: a recording is in progress");
+            return;
+        }
+        Quit();
     }
 
     /// <summary>How long Quit waits for a recording to finish before exiting anyway.</summary>

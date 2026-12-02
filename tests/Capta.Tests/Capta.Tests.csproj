@@ -26,6 +26,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\Capta\Recording\RecordingTimeline.cs" Link="App\RecordingTimeline.cs" />
     <Compile Include="..\..\src\Capta\Capture\ChatImage.cs" Link="App\ChatImage.cs" />
+    <Compile Include="..\..\src\Capta\Services\LaunchSwitches.cs" Link="App\LaunchSwitches.cs" />
     <Compile Include="..\..\src\Capta\Capture\CaptureOptions.cs" Link="App\CaptureOptions.cs" />
     <Compile Include="..\..\src\Capta\Capture\CapturedImage.cs" Link="App\CapturedImage.cs" />
     <Compile Include="..\..\src\Capta\Capture\ColourOutput.cs" Link="App\ColourOutput.cs" />
