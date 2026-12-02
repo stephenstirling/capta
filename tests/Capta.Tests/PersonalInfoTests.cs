@@ -187,4 +187,23 @@ public class PersonalInfoTests
         // "Room" and "Oslo" aren't numbers, and a lone O isn't a digit run.
         Assert.Empty(Find("Room 12 in Oslo O 2024"));
     }
+
+    [Theory]
+    [InlineData("Inbox - jane.doe@example.com - Mail", "Inbox - [redacted] - Mail")]
+    [InlineData("Call +1 555 123 4567 - Contacts", "Call [redacted] - Contacts")]
+    [InlineData("Card 4111 1111 1111 1111", "Card [redacted]")]
+    [InlineData("a@example.com and b@example.org", "[redacted] and [redacted]")]
+    public void ScrubReplacesPersonalInfoInPlainText(string title, string expected) =>
+        Assert.Equal(expected, PersonalInfo.Scrub(title));
+
+    [Theory]
+    [InlineData("Quarterly report - Excel")]
+    [InlineData("192.168.100.200 - Router")]
+    [InlineData("Build 2026-11-21 12:00")]
+    [InlineData("")]
+    public void ScrubLeavesOrdinaryTextAlone(string title) =>
+        Assert.Equal(title, PersonalInfo.Scrub(title));
+
+    [Fact]
+    public void ScrubPassesNullThrough() => Assert.Null(PersonalInfo.Scrub(null));
 }

@@ -101,9 +101,12 @@ public sealed class CaptureHistory
                 _files[added] = name;
             }
 
+            // With Redact personal info on, the saved index shouldn't keep an email address or number that a window title shows.
+            var redact = Settings.AutoRedact;
             var entries = _items.Where(_files.ContainsKey).Select(r => new Entry(
                 _files[r], r.Mode, r.WasHdr, r.ScreenBounds.X, r.ScreenBounds.Y, r.ScreenBounds.Width, r.ScreenBounds.Height,
-                r.CapturedAt, r.SourceApp, r.WindowTitle, r.SavedPath, r.VideoPath, (long)r.VideoLength.TotalMilliseconds)).ToList();
+                r.CapturedAt, r.SourceApp, redact ? PersonalInfo.Scrub(r.WindowTitle) : r.WindowTitle, r.SavedPath, r.VideoPath,
+                (long)r.VideoLength.TotalMilliseconds)).ToList();
             await File.WriteAllTextAsync(IndexPath, JsonSerializer.Serialize(entries, CaptaJson.Default.ListEntry));
 
             // Drop images that fell off the list.

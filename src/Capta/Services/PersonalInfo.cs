@@ -97,6 +97,23 @@ public static partial class PersonalInfo
         var s = text.ToString();
         var n = digits.ToString(); // same length as s, so match positions are shared
 
+        var taken = FindSpans(s, n);
+        s = n; // report numbers as digits
+
+        foreach (var (start, end, kind) in taken.OrderBy(t => t.Start))
+        {
+            var covered = words.Where(w => w.Start < end && w.End > start).Select(w => w.Word).ToList();
+            if (covered.Count == 0) continue;
+            found.Add(new PersonalInfoMatch(kind, s[start..end].Trim(), Union(covered)));
+        }
+    }
+
+    /// <summary>
+    /// Where personal info sits in a line: <paramref name="s"/> is the text, <paramref name="n"/> the same text
+    /// with digits read for look-alikes (same length, so positions are shared).
+    /// </summary>
+    private static List<(int Start, int End, PersonalInfoKind Kind)> FindSpans(string s, string n)
+    {
         // Earlier kinds win where matches overlap: a card number is also phone-shaped.
         var taken = new List<(int Start, int End, PersonalInfoKind Kind)>();
         void Take(PersonalInfoKind kind, IEnumerable<Match> matches, Func<string, bool>? accept = null)
@@ -113,14 +130,31 @@ public static partial class PersonalInfo
         Take(PersonalInfoKind.Email, EmailPattern().Matches(s));
         Take(PersonalInfoKind.Number, LongNumberPattern().Matches(n));
         Take(PersonalInfoKind.Phone, PhonePattern().Matches(n), IsPhone);
-        s = n; // report numbers as digits
+        return taken;
+    }
 
-        foreach (var (start, end, kind) in taken.OrderBy(t => t.Start))
+    /// <summary>The text a title or label is replaced by where personal info is removed from it.</summary>
+    public const string ScrubbedText = "[redacted]";
+
+    /// <summary>
+    /// Plain text with its emails, phone numbers and long digit runs replaced by <see cref="ScrubbedText"/>. For
+    /// text that travels with a capture, such as the window title saved in a file's metadata, where the redaction
+    /// of the image itself doesn't reach. Uses the same rules as <see cref="Find"/>.
+    /// </summary>
+    public static string? Scrub(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        var spans = FindSpans(text, text);
+        if (spans.Count == 0) return text;
+
+        var result = new StringBuilder(text.Length);
+        var position = 0;
+        foreach (var (start, end, _) in spans.OrderBy(t => t.Start))
         {
-            var covered = words.Where(w => w.Start < end && w.End > start).Select(w => w.Word).ToList();
-            if (covered.Count == 0) continue;
-            found.Add(new PersonalInfoMatch(kind, s[start..end].Trim(), Union(covered)));
+            result.Append(text, position, start - position).Append(ScrubbedText);
+            position = end;
         }
+        return result.Append(text, position, text.Length - position).ToString();
     }
 
     /// <summary>
