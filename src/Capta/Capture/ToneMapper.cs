@@ -13,8 +13,10 @@ namespace Capta.Capture;
 /// <list type="bullet">
 /// <item>Clip divides the pixel by its largest channel, keeping hue.</item>
 /// <item>Balanced and Soft compress everything above a knee into the space below SDR white with
-/// an extended Reinhard curve whose white point is the frame's brightest pixel, applied to the
-/// largest channel so hue is kept.</item>
+/// an extended Reinhard curve whose white point is the frame's peak, applied to the largest
+/// channel so hue is kept. The peak is the brightest pixel, ignoring the brightest 0.1% of pixels:
+/// a speck of specular highlight would otherwise dim everything else (UI white included), and
+/// those few pixels clip instead.</item>
 /// </list>
 /// Display P3 converts the linear values to P3 primaries first (scRGB holds colours outside
 /// Rec.709 as negative components); both spaces use the sRGB tone curve. A crop mapped again later
@@ -25,10 +27,24 @@ public static class ToneMapper
     private const float ScRgbReferenceNits = 80f;
     private const int SrgbLutSize = 65536;
 
+    /// <summary>The share of a frame's pixels that may be brighter than its measured peak (they clip).</summary>
+    private const double OutlierShare = 0.001;
+
+    // Peaks are found from a histogram with 32 buckets per octave (the float's exponent and top five mantissa bits),
+    // from 2^-8 to 2^17 scRGB; half floats top out at 65504. Each bucket also keeps its brightest value, so the
+    // answer is an actual pixel value (UI white stays exactly 1.0) and not a bucket edge.
+    private const int MantissaBits = 5;
+    private const int BucketShift = 23 - MantissaBits;
+    private const int LowestBucketKey = (127 - 8) << MantissaBits;
+    private const int BucketCount = (8 + 17) * (1 << MantissaBits) + 1;
+
     private static readonly float[] s_halfToFloat = BuildHalfLut();
     private static readonly byte[] s_linearToSrgb = BuildSrgbLut();
 
-    /// <summary>A frame's brightest channel value in scRGB units (1.0 = 80 nits), in each output space.</summary>
+    /// <summary>
+    /// A frame's peak channel value in scRGB units (1.0 = 80 nits), in each output space: its brightest value,
+    /// leaving out the brightest <see cref="OutlierShare"/> of pixels. Small frames have none to leave out.
+    /// </summary>
     public readonly record struct FramePeaks(float Rec709, float DisplayP3);
 
     /// <param name="peaks">The frame's peaks when it's a crop of a larger frame; measured here if null.</param>
@@ -123,30 +139,76 @@ public static class ToneMapper
         return false;
     }
 
-    /// <summary>The brightest channel value in the frame, before and after conversion to Display P3.</summary>
+    /// <summary>
+    /// The frame's peak channel value, in Rec.709 and in Display P3: the brightest value once the brightest 0.1% of
+    /// pixels are set aside. A frame small enough to have no pixels to set aside gets its exact brightest value.
+    /// </summary>
     public static FramePeaks MeasurePeaks(ushort[] rgbaHalf)
     {
         var parts = Environment.ProcessorCount;
-        var rec709 = new float[parts];
-        var p3 = new float[parts];
+        var rec709 = new PeakHistogram[parts];
+        var p3 = new PeakHistogram[parts];
         var pixels = rgbaHalf.Length / 4;
         Parallel.For(0, parts, part =>
         {
             var start = (int)((long)pixels * part / parts);
             var end = (int)((long)pixels * (part + 1) / parts);
-            float local709 = 0f, localP3 = 0f;
+            var local709 = new PeakHistogram();
+            var localP3 = new PeakHistogram();
             for (var p = start; p < end; p++)
             {
                 var i = p * 4;
                 float r = s_halfToFloat[rgbaHalf[i]], g = s_halfToFloat[rgbaHalf[i + 1]], b = s_halfToFloat[rgbaHalf[i + 2]];
-                local709 = MathF.Max(local709, MathF.Max(r, MathF.Max(g, b)));
+                local709.Add(MathF.Max(r, MathF.Max(g, b)));
                 ToDisplayP3(ref r, ref g, ref b);
-                localP3 = MathF.Max(localP3, MathF.Max(r, MathF.Max(g, b)));
+                localP3.Add(MathF.Max(r, MathF.Max(g, b)));
             }
             rec709[part] = local709;
             p3[part] = localP3;
         });
-        return new FramePeaks(rec709.Max(), p3.Max());
+        var allowed = (long)(pixels * OutlierShare);
+        return new FramePeaks(PeakOf(rec709, allowed), PeakOf(p3, allowed));
+    }
+
+    /// <summary>The brightest value in the bucket holding the (allowed + 1)th brightest pixel.</summary>
+    private static float PeakOf(PeakHistogram[] parts, long allowed)
+    {
+        var counts = new long[BucketCount];
+        var highest = new float[BucketCount];
+        foreach (var part in parts)
+            for (var i = 0; i < BucketCount; i++)
+            {
+                counts[i] += part.Counts[i];
+                highest[i] = MathF.Max(highest[i], part.Highest[i]);
+            }
+
+        long brighter = 0;
+        for (var i = BucketCount - 1; i >= 0; i--)
+        {
+            if (brighter + counts[i] > allowed) return highest[i];
+            brighter += counts[i];
+        }
+        return 0f;
+    }
+
+    /// <summary>How many pixels have their brightest channel in each bucket, and the brightest value seen in each.</summary>
+    private sealed class PeakHistogram
+    {
+        public readonly int[] Counts = new int[BucketCount];
+        public readonly float[] Highest = new float[BucketCount];
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Add(float value)
+        {
+            if (value <= 0f)
+            {
+                Counts[0]++; // black, or outside the gamut in every channel: never the peak
+                return;
+            }
+            var bucket = Math.Clamp((int)(BitConverter.SingleToUInt32Bits(value) >> BucketShift) - LowestBucketKey, 0, BucketCount - 1);
+            Counts[bucket]++;
+            if (value > Highest[bucket]) Highest[bucket] = value;
+        }
     }
 
     /// <summary>Linear Rec.709 to Display P3 (D65); from tools/generate_display_p3_icc.py.</summary>
@@ -165,7 +227,8 @@ public static class ToneMapper
         for (var i = 0; i < lut.Length; i++)
         {
             var f = (float)BitConverter.UInt16BitsToHalf((ushort)i);
-            lut[i] = float.IsFinite(f) ? f : 0f;
+            // +Inf is a pixel that overflowed: as bright as it gets, not black. NaN and -Inf are nothing.
+            lut[i] = float.IsFinite(f) ? f : float.IsPositiveInfinity(f) ? (float)Half.MaxValue : 0f;
         }
         return lut;
     }

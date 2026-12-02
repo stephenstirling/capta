@@ -169,4 +169,52 @@ public class ToneMapperTests
             Assert.Equal(Map(linear, linear, linear), Map(linear, linear, linear, target: ColourSpace.DisplayP3));
         }
     }
+
+    /// <summary>A frame of <paramref name="count"/> copies of one pixel followed by the given extra pixels.</summary>
+    private static ushort[] Frame(int count, (float R, float G, float B) fill, params (float R, float G, float B)[] extra) =>
+        Pixels(Enumerable.Repeat(fill, count).Concat(extra).ToArray());
+
+    [Theory]
+    [InlineData(HighlightRollOff.Balanced)]
+    [InlineData(HighlightRollOff.Soft)]
+    public void ASpeckOfHighlightDoesNotDimTheRestOfTheFrame(HighlightRollOff rollOff)
+    {
+        // One very bright pixel among 10,000 greys: UI white and light greys must come out as with Clip.
+        var pixels = Frame(10_000, (0.95f, 0.95f, 0.95f), (8f, 8f, 8f));
+        var clip = ToneMapper.ToSdr(pixels, 10_001, 1, 80f, HighlightRollOff.Clip).Pixels;
+        var rolled = ToneMapper.ToSdr(pixels, 10_001, 1, 80f, rollOff).Pixels;
+        Assert.Equal(clip, rolled);
+    }
+
+    [Theory]
+    [InlineData(HighlightRollOff.Balanced)]
+    [InlineData(HighlightRollOff.Soft)]
+    public void ARealHighlightStillCompressesTheRestOfTheFrame(HighlightRollOff rollOff)
+    {
+        // 5% of the frame at 4x SDR white is a highlight worth keeping detail in.
+        var pixels = Frame(950, (0.95f, 0.95f, 0.95f), Enumerable.Repeat((4f, 4f, 4f), 50).ToArray());
+        var clip = ToneMapper.ToSdr(pixels, 1000, 1, 80f, HighlightRollOff.Clip).Pixels[2];
+        var rolled = ToneMapper.ToSdr(pixels, 1000, 1, 80f, rollOff).Pixels;
+        Assert.InRange(rolled[2], 1, clip - 1);
+        Assert.Equal(255, rolled[^2]); // the brightest pixels still reach white
+    }
+
+    [Fact]
+    public void PeaksLeaveOutTheBrightestTenthOfAPercent()
+    {
+        // 10,010 pixels: 10 may be brighter than the peak, but not 11.
+        var ten = Frame(10_000, (1f, 1f, 1f), Enumerable.Repeat((5f, 5f, 5f), 10).ToArray());
+        Assert.Equal(1f, ToneMapper.MeasurePeaks(ten).Rec709);
+        Assert.Equal(1f, ToneMapper.MeasurePeaks(ten).DisplayP3, 0.001f);
+
+        var eleven = Frame(10_000, (1f, 1f, 1f), Enumerable.Repeat((5f, 5f, 5f), 11).ToArray());
+        Assert.Equal(5f, ToneMapper.MeasurePeaks(eleven).Rec709);
+    }
+
+    [Fact]
+    public void AnOverflowedPixelIsWhiteNotBlack()
+    {
+        Assert.Equal((255, 255, 255), Map(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity));
+        Assert.Equal((0, 0, 0), Map(float.NegativeInfinity, float.NaN, 0f));
+    }
 }
