@@ -142,7 +142,31 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
         }
     }
 
+    /// <summary>
+    /// Grabs one frame. When the GPU device was lost since the last capture (after sleep, or a driver reset) the first attempt
+    /// fails, so it is retried once on a fresh device instead of showing an error for a capture that would now succeed.
+    /// </summary>
     private async Task<(ushort[] Pixels, int Width, int Height)> GrabAsync(GraphicsCaptureItem item, bool includeCursor = false)
+    {
+        try
+        {
+            return await GrabOnceAsync(item, includeCursor);
+        }
+        catch (Exception ex) when (DeviceLoss.IsDeviceLost(ex))
+        {
+            Capta.Services.Log.Info($"Graphics device lost ({ex.Message}); retrying on a new device");
+        }
+        try
+        {
+            return await GrabOnceAsync(item, includeCursor);
+        }
+        catch (Exception ex) when (DeviceLoss.IsDeviceLost(ex))
+        {
+            throw new InvalidOperationException("The graphics driver reset while capturing. Try again.", ex);
+        }
+    }
+
+    private async Task<(ushort[] Pixels, int Width, int Height)> GrabOnceAsync(GraphicsCaptureItem item, bool includeCursor)
     {
         await EnsureBorderlessAccessAsync();
         var d3d = _d3d ??= Direct3D.Create();
@@ -176,7 +200,7 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
         }
         catch
         {
-            // Device may have been removed (driver update, GPU switch); rebuild next time.
+            // Drop the device in case it was lost: the next attempt creates a new one.
             _d3d?.Dispose();
             _d3d = null;
             throw;

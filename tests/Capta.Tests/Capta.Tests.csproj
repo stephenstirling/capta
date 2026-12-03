@@ -29,6 +29,7 @@
     <Compile Include="..\..\src\Capta\Services\LaunchSwitches.cs" Link="App\LaunchSwitches.cs" />
     <Compile Include="..\..\src\Capta\Capture\CaptureOptions.cs" Link="App\CaptureOptions.cs" />
     <Compile Include="..\..\src\Capta\Capture\CapturedImage.cs" Link="App\CapturedImage.cs" />
+    <Compile Include="..\..\src\Capta\Capture\DeviceLoss.cs" Link="App\DeviceLoss.cs" />
     <Compile Include="..\..\src\Capta\Capture\ColourOutput.cs" Link="App\ColourOutput.cs" />
     <Compile Include="..\..\src\Capta\Capture\IccProfile.cs" Link="App\IccProfile.cs" />
     <Compile Include="..\..\src\Capta\Capture\PngChunks.cs" Link="App\PngChunks.cs" />
