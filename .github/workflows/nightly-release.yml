@@ -1,0 +1,76 @@
+name: Nightly release
+
+# Each night, when the version in src/Capta/Package.appxmanifest has no release tag yet (a PR raised it), tag it,
+# run release.yml on the tag, and publish the release it drafts, so Integra offers the update. Capta's version
+# lives in the manifest, so a release needs that raise; merges without one wait for the next raise.
+# Run it from the Actions tab to release now. A tag pushed with the workflow's own token doesn't start other
+# workflows, so release.yml is started explicitly (workflow_dispatch on the tag).
+on:
+  schedule:
+    - cron: '23 7 * * *'   # 07:23 UTC: 2:23 AM in New York
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the tag, publish the draft release
+  actions: write    # start release.yml
+
+concurrency:
+  group: nightly-release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Decide whether there is a new version
+        id: next
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet
+          version=$(grep -oP '<Identity[\s\S]*?Version="\K[0-9]+\.[0-9]+\.[0-9]+' <(tr '\n' ' ' < src/Capta/Package.appxmanifest) | head -n1)
+          if [ -z "$version" ]; then echo "::error::No version in Package.appxmanifest"; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released; raise the version in Package.appxmanifest to release again."
+            exit 0
+          fi
+          echo "Releasing v$version."
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Tag and build the release
+        if: steps.next.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git tag "$TAG" HEAD
+          git push origin "refs/tags/$TAG"
+          gh workflow run release.yml --ref "$TAG"
+          # The run takes a moment to appear.
+          for _ in $(seq 1 30); do
+            run=$(gh run list --workflow release.yml --branch "$TAG" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "${run:-}" ]; then echo "::error::release.yml didn't start for $TAG"; exit 1; fi
+          gh run watch "$run" --exit-status --interval 30
+
+      - name: Publish the drafted release
+        if: steps.next.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Only a release that carries the setup program is worth publishing: it is what Integra installs.
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '^Capta-Setup-.*\.exe$'; then
+            echo "::error::The $TAG release has no Capta-Setup .exe; left as a draft."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --latest
+          echo "Published $TAG."
