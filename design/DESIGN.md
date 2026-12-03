@@ -24,8 +24,8 @@ Colours, shapes and fonts are **not** here. They live in one place only: `src/St
 | Colour & HDR settings | `07-colour-and-hdr.png` | `Hdr.html` | `Views/ColourHdrWindow.xaml` | Built (monitor correction off by default) |
 | First-run setup | `08-first-run.png` | `FirstRun.html` | `Views/FirstRunWindow.xaml` | Built |
 | App icon | `09-app-icon.png` | `Icon.html` | `Stirling.Shared/Assets/Capta` | Done (concept A) |
-| Editor, dark / light | `10-…`, `11-…` | `Editor.html`, `EditorLight.html` | **not in Capta** | Future Ocula editing view |
-| Ocula captures folder | `12-ocula-captures-folder.png` | `Ocula.html` | **not in Capta** | For Ocula |
+| Editor, dark / light | `10-…`, `11-…` | `Editor.html`, `EditorLight.html` | **not in Capta** | Reference only; Ocula is discontinued |
+| Ocula captures folder | `12-ocula-captures-folder.png` | `Ocula.html` | **not in Capta** | Reference only; Ocula is discontinued |
 
 Mockup details that are scenery, not UI to build: the grey placeholder windows and taskbar behind each screen, and the yellow "Display 1 is in HDR" tooltip (a hover tooltip on the HDR badge).
 
@@ -47,7 +47,7 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
    something long-running. The overlay's Enter hint shows only in those modes.
    **Esc** clears a selection that's being drawn or adjusted (and a drag in progress, so releasing the mouse then
    captures nothing); Esc again, or with nothing selected, cancels the capture. In Window mode Esc always cancels.
-3. **Edit** opens `ocula:edit?file=…` if Ocula is registered, otherwise the default image app. Button label and tooltip say just "Edit". Capta does not get its own editor; `Editor.html` is reference for Ocula.
+3. **Edit** opens the default image app. Button label and tooltip say just "Edit". Capta does not get its own editor.
 4. **One theme file:** `src/Stirling.Shared/Themes/Colors.xaml`. There is no theme file in `design/`.
 5. **Floating windows use a minimal shadow:** 2 px y-offset, 8 px blur, 22% black (`Interop.Shadow.Attach`). This
    overrides the mockups' `0 18px 44px` shadows. It applies to the toolbar, the after-capture card, the recording
@@ -57,7 +57,7 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
 6. **Personal info is redacted before the copy.** The "Personal info found" card from `Editor.html` appears in
    Capta's after-capture card, not in an editor (Capta has none, see Decision 3). On-device OCR finds email
    addresses, phone numbers and long digit runs (13 or more digits, for card-like numbers); they are covered with
-   a solid black fill (not a blur, which leaves traces) before the clipboard, saves, Edit and Ocula see the capture.
+   a solid black fill (not a blur, which leaves traces) before the clipboard, saves and Edit see the capture.
    The card says what was covered ("1 email address · redacted automatically") with **Review** (a switch per
    item) and **Undo** (which becomes "Redact again"). Off by default: a "Redact personal info" switch in Startup &
    shortcuts and in the overlay's Capture settings. Grab text and recordings are not touched.
@@ -94,13 +94,13 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
 10. **"Save text found in captures" is a switch** (added 2026-10-16; not in the mockups). A row in Startup & shortcuts,
     in the Capture section beside "Redact personal info", with a one-line description in the same muted 12 px style. On by
     default, which is what Capta always did. Off: no OCR runs when a PNG is saved and the `Capta` metadata chunk has no
-    `ocrText`, so Ocula has nothing to index. It does not touch Grab text, Copy text or Redact personal info, which read the
+    `ocrText`, so image apps have nothing to index. It does not touch Grab text, Copy text or Redact personal info, which read the
     screen's text for their own purposes, and it is not in the overlay's Capture settings menu (it isn't a per-capture
     choice). Files already saved keep their text; Capta never edits a saved file.
 
-11. **"Send every capture to Ocula automatically" is off by default** (changed 2026-10-22). The first-run mockup
-    (`FirstRun.html`) shows the toggle on; the app shows it off. Turning it on is a choice, so Capta never copies files
-    into Ocula's library unasked. Ocula's own entry points (Edit, Send to Ocula, Open all captures) work regardless.
+11. **No Ocula** (2026-12-03). Ocula is discontinued, so the Ocula parts of the mockups are not built: no Send to Ocula
+    button on the card, no "Open all captures in Ocula" in the tray, no Ocula setting in the overlay, and the first-run
+    step 3 is just "Where captures go" (the capture folder).
 
 ## Visual rules
 
@@ -119,7 +119,7 @@ drag grip · amber **New** button (Aperture glyph + "New") · dark inset group o
 
 **After-capture card** (bottom right, 400 px wide, 14 px padding, 16 px corners)
 Row 1: 96 × 60 thumbnail · green dot + "Copied to clipboard" (bold 14 px) with a muted line under it ("Region · 680 × 430 · tone-mapped from HDR") · dismiss ×.
-Row 2: **Copy** split button (Copy + chevron opening the menu) · **Edit**, wide amber primary · Save, Pin, Send to Ocula as 44 × 40 icon buttons.
+Row 2: **Copy** split button (Copy + chevron opening the menu) · **Edit**, wide amber primary · Save and Pin as 44 × 40 icon buttons.
 When personal info was redacted, a "Personal info found" block sits between row 1 and row 2 (`Editor.html`'s card: shield icon, "1 email address · redacted automatically", Review and Undo buttons; Decision 6).
 Copy menu: Copy image (Ctrl+C, checked default) · Copy for chat (a smaller sRGB copy: long edge at most 1568 px, never scaled up, no metadata; a PNG, or a JPEG at quality 85 if the PNG is over 1 MB; status line "Copied for chat · 1568 × 980 · 412 KB") · Copy image as HDR · Copy text in image (Ctrl+Shift+C) · Copy as file · Copy file path · separator · "Copy automatically after capture" toggle.
 
@@ -136,5 +136,5 @@ Amber 2 px outline with offset and a deep shadow · resize corner mark · on hov
 - After capture, copy an SDR PNG to the clipboard automatically (on by default), then show the card.
 - HDR: capture FP16 via Windows.Graphics.Capture, scale by `AdvancedColorInfo.SdrWhiteLevelInNits`, tone-map highlights, convert to sRGB.
 - Pins are separate borderless always-on-top windows; click-through uses `WS_EX_LAYERED | WS_EX_TRANSPARENT`.
-- Saved PNGs carry source app, window title, capture mode and OCR text in metadata for Ocula. The OCR text is
+- Saved PNGs carry source app, window title, capture mode and OCR text in metadata for image apps. The OCR text is
   written only while "Save text found in captures" is on (Decision 10); the rest is always written.

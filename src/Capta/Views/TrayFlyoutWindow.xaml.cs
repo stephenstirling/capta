@@ -14,7 +14,7 @@ namespace Capta.Views;
 
 /// <summary>
 /// Flyout from the tray icon (design/mockups/Tray.html): capture tiles, delay, recent
-/// captures and Ocula. Opens bottom-right above the taskbar and hides when it loses focus.
+/// captures. Opens bottom-right above the taskbar and hides when it loses focus.
 /// </summary>
 public sealed partial class TrayFlyoutWindow : Window
 {
@@ -22,7 +22,6 @@ public sealed partial class TrayFlyoutWindow : Window
     private const double MarginDip = 12;
 
     private readonly App _app;
-    private bool _oculaInstalled;
 
     public TrayFlyoutWindow(App app)
     {
@@ -67,13 +66,6 @@ public sealed partial class TrayFlyoutWindow : Window
         ApplyDelay(Settings.CaptureDelaySeconds);
         RegionKeys.Text = Shortcuts.For(HotkeyAction.Region).Compact;
         WindowKeys.Text = Shortcuts.For(HotkeyAction.ActiveWindow).Compact;
-        _oculaInstalled = await CaptureActions.IsOculaInstalledAsync();
-        var getOcula = !_oculaInstalled && CaptureActions.CanGetOcula;
-        OculaText.Text = getOcula ? "Get Ocula" : "Open all captures in Ocula";
-        OculaButton.IsEnabled = _oculaInstalled || getOcula;
-        ToolTipService.SetToolTip(OculaButton, _oculaInstalled ? null
-            : getOcula ? "Get Ocula from the Microsoft Store"
-            : "Ocula isn't installed yet");
         await FillRecentAsync(recent);
 
         // Bottom-right of the work area on the cursor's monitor (the tray is there by default).
@@ -188,13 +180,6 @@ public sealed partial class TrayFlyoutWindow : Window
     {
         Hide();
         _app.ShowSettings();
-    }
-
-    private async void OnOpenInOcula(object sender, RoutedEventArgs e)
-    {
-        Hide();
-        if (_oculaInstalled) await CaptureActions.OpenCapturesInOculaAsync();
-        else await CaptureActions.GetOculaAsync();
     }
 
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

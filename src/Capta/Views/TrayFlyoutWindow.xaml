@@ -48,7 +48,7 @@
         <Border
             x:Name="Panel"
             Width="380"
-            Height="560"
+            Height="520"
             Padding="18"
             Background="{ThemeResource CaptaSurfaceRaisedBrush}"
             BorderBrush="{ThemeResource CaptaBorderStrongBrush}"
@@ -61,7 +61,6 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- Header: Aperture glyph, name, settings. -->
@@ -258,45 +257,6 @@
                         </Grid>
                     </StackPanel>
 
-                    <Button
-                        x:Name="OculaButton"
-                        Grid.Row="4"
-                        Height="24"
-                        Padding="0"
-                        HorizontalAlignment="Stretch"
-                        CornerRadius="10"
-                        BorderThickness="0"
-                        FontWeight="SemiBold"
-                        Click="OnOpenInOcula">
-                        <Button.Resources>
-                            <ResourceDictionary>
-                                <ResourceDictionary.ThemeDictionaries>
-                                    <ResourceDictionary x:Key="Default">
-                                        <SolidColorBrush x:Key="ButtonBackground" Color="{ThemeResource CaptaControlColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource CaptaControlHoverColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource CaptaControlColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="{ThemeResource CaptaControlColor}" />
-                                    </ResourceDictionary>
-                                    <ResourceDictionary x:Key="Light">
-                                        <SolidColorBrush x:Key="ButtonBackground" Color="{ThemeResource CaptaControlColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource CaptaControlHoverColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource CaptaControlColor}" />
-                                        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="{ThemeResource CaptaControlColor}" />
-                                    </ResourceDictionary>
-                                    <ResourceDictionary x:Key="HighContrast">
-                                        <StaticResource x:Key="ButtonBackground" ResourceKey="CaptaControlBrush" />
-                                        <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="CaptaControlHoverBrush" />
-                                        <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="CaptaControlBrush" />
-                                        <StaticResource x:Key="ButtonBackgroundDisabled" ResourceKey="CaptaControlBrush" />
-                                    </ResourceDictionary>
-                                </ResourceDictionary.ThemeDictionaries>
-                            </ResourceDictionary>
-                        </Button.Resources>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <c:LineIcon Size="17" StrokeWidth="1.9" Data="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z" />
-                            <TextBlock x:Name="OculaText" Text="Open all captures in Ocula" />
-                        </StackPanel>
-                    </Button>
                 </Grid>
             </ContentPresenter>
         </Border>

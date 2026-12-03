@@ -11,7 +11,7 @@ namespace Capta.Services;
 public static class ImageExport
 {
     /// <param name="captaJson">Capture metadata for the "Capta" tEXt chunk (saved files only).</param>
-    /// <param name="target">sRGB for the clipboard (Copy as file too) and Recent; saved files, Edit and Ocula use the Colour &amp; HDR choice.</param>
+    /// <param name="target">sRGB for the clipboard (Copy as file too) and Recent; saved files and Edit use the Colour &amp; HDR choice.</param>
     public static async Task<InMemoryRandomAccessStream> EncodePngAsync(CapturedImage image, string? captaJson = null,
         ColourSpace target = ColourSpace.Srgb)
     {

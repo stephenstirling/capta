@@ -3,7 +3,7 @@ using Capta.Services;
 namespace Capta.Capture;
 
 /// <summary>
-/// Turns a capture's pixels into what leaves Capta (clipboard, saved files, Ocula): corrected for
+/// Turns a capture's pixels into what leaves Capta (clipboard, saved files, Edit): corrected for
 /// the source display's profile when that's switched on, and in sRGB or Display P3.
 /// </summary>
 public static class ColourOutput

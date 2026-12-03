@@ -8,7 +8,7 @@ public class IntegraManagementTests
     public void Capta_on_Integras_list_is_managed()
     {
         const string json = """
-            [ { "Id": "ocula", "Version": "1.0.0", "Kind": 1 },
+            [ { "Id": "porta", "Version": "1.0.0", "Kind": 1 },
               { "Id": "capta", "Version": "1.1.2", "Kind": 3, "Origin": "" } ]
             """;
         Assert.True(IntegraManagement.Lists(json));
@@ -24,7 +24,7 @@ public class IntegraManagementTests
 
     [Fact]
     public void Other_apps_only_is_not_managed()
-        => Assert.False(IntegraManagement.Lists("""[ { "Id": "ocula" }, { "Id": "porta" } ]"""));
+        => Assert.False(IntegraManagement.Lists("""[ { "Id": "arca" }, { "Id": "porta" } ]"""));
 
     [Theory]
     [InlineData("")]

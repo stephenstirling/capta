@@ -5,7 +5,7 @@ using Capta.Capture;
 namespace Capta.Services;
 
 /// <summary>
-/// Details written into saved PNGs so Ocula can index captures (DESIGN.md: source app,
+/// Details written into saved PNGs so image apps can index captures (DESIGN.md: source app,
 /// window title, capture mode and OCR text). Stored as one PNG tEXt chunk with the keyword
 /// "Capta", holding ASCII-only JSON (non-ASCII is \u-escaped).
 /// </summary>

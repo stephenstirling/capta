@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Ocula is gone from Capta.** The card's Send to Ocula button, the tray's "Open all captures in Ocula", the
+  overlay's "Send captures to Ocula" and the first-run Ocula step are removed. Edit always opens the default image
+  app. Saved PNGs still carry their capture details and recognised text for any image app that reads them.
+
 ## 1.1.3
 
 - **Integra can update Capta quietly.** Capta's own daily update check is skipped when Integra installed Capta, so
