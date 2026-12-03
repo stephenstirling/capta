@@ -186,7 +186,8 @@ jobs:
           if-no-files-found: error
 
       - name: Attach to the draft release (tags only)
-        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+        # A tag push, or nightly-release.yml starting this workflow on a tag (its own tag push can't start workflows).
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/tags/v') }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
