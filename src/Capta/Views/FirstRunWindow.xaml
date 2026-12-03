@@ -277,40 +277,9 @@
                             </Grid>
                         </StackPanel>
 
-                        <!-- 3: Connect Ocula -->
+                        <!-- 3: Capture folder -->
                         <StackPanel x:Name="Step3" VerticalAlignment="Center" Spacing="16" Visibility="Collapsed">
-                            <TextBlock Style="{StaticResource StepTitle}" Text="Connect Ocula" />
-                            <Grid
-                                Padding="16"
-                                Background="{ThemeResource CaptaSurfaceRaisedBrush}"
-                                BorderBrush="{ThemeResource CaptaListBorderBrush}"
-                                BorderThickness="1"
-                                ColumnSpacing="14"
-                                CornerRadius="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Border Width="44" Height="44" Background="{ThemeResource CaptaControlBrush}" CornerRadius="11">
-                                    <c:LineIcon Size="20" StrokeWidth="1.9" Data="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z" />
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="OculaTitle" FontSize="15" FontWeight="Bold" Text="Ocula is installed" />
-                                    <TextBlock
-                                        x:Name="OculaDetail"
-                                        Margin="0,2,0,0"
-                                        FontSize="13"
-                                        Foreground="{ThemeResource CaptaFloatingMutedBrush}"
-                                        Text="Captures appear in its &quot;All captures&quot; smart folder, searchable by the text inside them."
-                                        TextWrapping="Wrap" />
-                                </StackPanel>
-                                <c:LineIcon x:Name="OculaCheck" Grid.Column="2" VerticalAlignment="Center" Size="20" StrokeWidth="2.2" Data="M5 12l5 5 9-10" Foreground="{ThemeResource CaptaSuccessBrush}" />
-                            </Grid>
-                            <Grid MinHeight="48">
-                                <TextBlock x:Name="SendToOculaLabel" VerticalAlignment="Center" Text="Send every capture to Ocula automatically" />
-                                <ToggleSwitch x:Name="SendToOcula" Style="{StaticResource Switch}" Margin="0,0,-12,0" />
-                            </Grid>
+                            <TextBlock Style="{StaticResource StepTitle}" Text="Where captures go" />
                             <Grid Padding="14,12" Background="{ThemeResource CaptaInsetBrush}" CornerRadius="10">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <c:LineIcon Size="17" Data="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" Foreground="{ThemeResource CaptaFloatingTextBrush}" />

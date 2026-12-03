@@ -8,46 +8,15 @@ using Windows.System;
 
 namespace Capta.Services;
 
-/// <summary>Actions on a finished capture: Edit, Save, Copy variants and Ocula hand-off.</summary>
+/// <summary>Actions on a finished capture: Edit, Save and Copy variants.</summary>
 public static partial class CaptureActions
 {
-    /// <summary>
-    /// Hands the capture to Ocula via <c>ocula:edit?file=&lt;path&gt;</c>. Until Ocula is
-    /// installed (nothing handles the scheme), opens the default image app instead.
-    /// </summary>
+    /// <summary>Opens the capture in the default image app, from a temporary PNG.</summary>
     public static async Task EditAsync(CaptureResult capture)
     {
         var file = await SaveTempAsync(capture, "Edit");
-        var ocula = OculaUri("edit", file.Path);
-        if (await IsOculaInstalledAsync())
-            await Launcher.LaunchUriAsync(ocula);
-        else
-            await Launcher.LaunchFileAsync(file);
+        await Launcher.LaunchFileAsync(file);
     }
-
-    /// <summary>
-    /// Adds the capture to Ocula's library via <c>ocula:import?file=&lt;path&gt;</c>. Ocula copies a
-    /// temporary file into the capture folder, in the background.
-    /// </summary>
-    public static async Task SendToOculaAsync(CaptureResult capture)
-    {
-        var path = capture.VideoPath ?? (await SaveTempAsync(capture, "Ocula")).Path;
-        await Launcher.LaunchUriAsync(OculaUri("import", path));
-    }
-
-    /// <summary>Whether a missing Ocula can be fetched: it has a Store listing (<see cref="Links.OculaStore"/>).</summary>
-    public static bool CanGetOcula => Links.OculaStore is not null;
-
-    /// <summary>Opens Ocula's Microsoft Store page, if it has one.</summary>
-    public static async Task GetOculaAsync()
-    {
-        if (Links.OculaStore is { } store)
-            await Launcher.LaunchUriAsync(store);
-    }
-
-    /// <summary>Opens Ocula's "All captures" smart album via <c>ocula:captures</c>.</summary>
-    public static async Task OpenCapturesInOculaAsync() =>
-        await Launcher.LaunchUriAsync(new Uri($"ocula:captures?folder={Uri.EscapeDataString(CaptureFolderOrScreenshots())}"));
 
     /// <summary>Copies a recording as a file (pastes into Explorer, email and chat).</summary>
     public static async Task CopyFileAsync(string path)
@@ -80,16 +49,6 @@ public static partial class CaptureActions
     /// <summary>Where new recordings go: the capture folder.</summary>
     public static string NewRecordingPath() =>
         Path.Combine(CaptureFolderOrScreenshots(), $"Recording {DateTime.Now:yyyy-MM-dd HHmmss}.mp4");
-
-    public static async Task<bool> IsOculaInstalledAsync() =>
-        await Launcher.QueryUriSupportAsync(new Uri("ocula:"), LaunchQuerySupportType.Uri) == LaunchQuerySupportStatus.Available;
-
-    /// <summary>
-    /// An ocula: link (Ocula's Services/OculaLink.cs reads them). The capture folder goes along so
-    /// Ocula files handed-over captures in the same place Capta saves them.
-    /// </summary>
-    private static Uri OculaUri(string verb, string path) =>
-        new($"ocula:{verb}?file={Uri.EscapeDataString(path)}&folder={Uri.EscapeDataString(CaptureFolderOrScreenshots())}");
 
     /// <summary>
     /// Copies the capture as a PNG file (pastes into Explorer, email and chat apps). Always sRGB,

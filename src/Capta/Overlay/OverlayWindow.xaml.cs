@@ -116,7 +116,6 @@ public sealed partial class OverlayWindow : Window
         ToolTipService.SetToolTip(GrabTextMode, $"Copy the text in a region ({Shortcuts.For(HotkeyAction.GrabText).Compact})");
         var delay = Settings.CaptureDelaySeconds;
         DelayText.Text = delay == 0 ? "No delay" : $"{delay}s delay";
-        _ = ShowOculaItemIfInstalledAsync();
     }
 
     public async Task PrepareAsync()
@@ -467,27 +466,12 @@ public sealed partial class OverlayWindow : Window
         _session.Complete(new OverlayResult.Delayed(seconds, _mode));
     }
 
-    /// <summary>Shows Send to Ocula only when Ocula is installed; checked as the overlay opens, so the menu doesn't change size once open.</summary>
-    private async Task ShowOculaItemIfInstalledAsync()
-    {
-        try
-        {
-            if (await CaptureActions.IsOculaInstalledAsync())
-                SendToOculaItem.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex)
-        {
-            Log.Info($"Couldn't check for Ocula: {ex.Message}");
-        }
-    }
-
     private void OnSettingsOpening(object sender, object e)
     {
         AutoCopyItem.IsChecked = Settings.AutoCopy;
         CopyForChatItem.IsChecked = Settings.CopyForChat;
         AutoRedactItem.IsChecked = Settings.AutoRedact;
         IncludeCursorItem.IsChecked = Settings.IncludeCursor;
-        SendToOculaItem.IsChecked = Settings.SendToOculaAutomatically;
     }
 
     private void OnSettingsClosed(object sender, object e)
@@ -507,8 +491,6 @@ public sealed partial class OverlayWindow : Window
         Settings.IncludeCursor = IncludeCursorItem.IsChecked;
         Settings.ApplyCaptureOptions();
     }
-
-    private void OnSendToOcula(object sender, RoutedEventArgs e) => Settings.SendToOculaAutomatically = SendToOculaItem.IsChecked;
 
     private void OnOpenSettings(object sender, RoutedEventArgs e)
     {

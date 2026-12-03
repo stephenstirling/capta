@@ -24,7 +24,7 @@ Capta keeps this data on your device only, in its own app folder
 - **Settings**: shortcuts, theme, capture and colour options.
 - **Recent captures**: your six most recent captures, as PNG files (for recordings, a still frame),
   so the tray menu can show them after a restart. Older ones are deleted automatically.
-- **Temporary files**: PNGs written when you use Edit, Copy as file or Send to Ocula. Windows clears
+- **Temporary files**: PNGs written when you use Edit or Copy as file. Windows clears
   these from time to time.
 - **A diagnostic log** (`capta.log`): timings, image sizes and errors. It doesn't contain the content
   of your captures, window titles or recognised text.
@@ -38,7 +38,7 @@ Uninstalling Capta removes all of this.
   your PC. Images are never uploaded.
 - **Saved PNGs include metadata** describing the capture: the capture mode and time, the name and
   title of the app window that was captured, the image size, and any text recognised in the image.
-  This lets image apps such as Ocula search your captures. If you share a saved PNG, this metadata
+  This lets image apps search your captures. If you share a saved PNG, this metadata
   goes with it. Images copied to the clipboard as pictures have no metadata.
 - **You can stop the text being saved.** Turn off **Settings > Capture > Save text found in captures** (in Startup & shortcuts)
   and Capta no longer reads the text for saved files, so new PNGs carry no recognised text (the app

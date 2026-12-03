@@ -1,8 +1,8 @@
 namespace Capta.Services;
 
 /// <summary>
-/// The text found in a capture that is saved in its PNG metadata (<see cref="CaptureMetadata.OcrText"/>), for apps such as
-/// Ocula to search. Whether to save it is the "Save text found in captures" setting; when it's off the text is never read,
+/// The text found in a capture that is saved in its PNG metadata (<see cref="CaptureMetadata.OcrText"/>), for image apps
+/// to search. Whether to save it is the "Save text found in captures" setting; when it's off the text is never read,
 /// so a saved PNG carries no <c>ocrText</c> at all.
 /// </summary>
 public static class CaptureText

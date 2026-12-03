@@ -44,7 +44,7 @@ the end of the overlay's bar switches Auto-copy, Copy for chat and Redact person
 
 **Redact personal info** (off by default; in Settings or the overlay's Capture settings) reads each capture's text
 on the device and covers email addresses, phone numbers and long digit runs (13 or more digits, such as card
-numbers) with a solid fill before the capture is copied, saved or sent to Ocula. The card that follows says what
+numbers) with a solid fill before the capture is copied or saved. The card that follows says what
 was covered, with **Review** (a switch for each item) and **Undo**. It only sees what OCR reads, so check anything
 sensitive, and it will cover some numbers that aren't personal: that's what Review and Undo are for.
 
@@ -108,7 +108,7 @@ GitHub Actions builds and tests every pull request (`.github/workflows/build.yml
 | Path | Purpose |
 | --- | --- |
 | `src/Capta` | The WinUI 3 app, packaged as MSIX (single-project packaging). |
-| `src/Stirling.Shared` | Brand resources shared with other Stirling apps (e.g. Ocula): theme colours and app icons. |
+| `src/Stirling.Shared` | Brand resources shared with other Stirling apps: theme colours and app icons. |
 | `tests/Capta.Tests` | xUnit tests for the app's pure logic; they compile its source files directly. |
 | `tools/generate_icons.py` | Regenerates the logo/ico set in `src/Stirling.Shared/Assets/<App>`. |
 | `tools/generate_display_p3_icc.py` | Regenerates the Display P3 profile saved PNGs embed. |
@@ -122,14 +122,13 @@ GitHub Actions builds and tests every pull request (`.github/workflows/build.yml
    ```
 3. Link the icon set by adding to the app's `.csproj`:
    ```xml
-   <PropertyGroup><StirlingIconSet>Ocula</StirlingIconSet></PropertyGroup>
+   <PropertyGroup><StirlingIconSet>MyApp</StirlingIconSet></PropertyGroup>
    <Import Project="..\Stirling.Shared\build\Stirling.Shared.AppIcons.targets" />
    ```
 
 ## Docs
 
 - [Privacy policy](docs/privacy.md)
-- [Ocula integration](docs/ocula-integration.md): the `ocula:` URIs and the PNG metadata
 - [Store submission](docs/store-submission.md): checklist, certification notes and the draft listing
 - [Releasing](docs/releasing.md): cutting a release and code signing with SignPath Foundation
 

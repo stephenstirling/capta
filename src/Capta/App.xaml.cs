@@ -305,21 +305,6 @@ public partial class App : Application
             Log.Error("Showing the capture card failed", ex);
             _tray?.ShowError("Couldn't show the capture", ex.Message);
         }
-        await SendToOculaIfEnabledAsync(result);
-    }
-
-    /// <summary>"Send every capture to Ocula automatically" (first-run setup), once Ocula is installed.</summary>
-    private static async Task SendToOculaIfEnabledAsync(CaptureResult result)
-    {
-        try
-        {
-            if (Settings.SendToOculaAutomatically && await CaptureActions.IsOculaInstalledAsync())
-                await CaptureActions.SendToOculaAsync(result);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Automatic send to Ocula failed", ex);
-        }
     }
 
     /// <summary>Grab text: copy the selection's text (on-device OCR) and say how it went on the card.</summary>
@@ -448,7 +433,6 @@ public partial class App : Application
             };
             _history.Add(result);
             ShowCard(result, status: $"Saved to {Path.GetFileName(Path.GetDirectoryName(recorder.Path))}");
-            await SendToOculaIfEnabledAsync(result);
         }
         catch (Exception ex)
         {

@@ -26,7 +26,7 @@ Tick it off in a copy of this file or an issue. For 1.1.0 the new things are mar
 
 ## After a capture
 
-- [ ] The card: Copy, Edit, Save, Pin, Send to Ocula (or Get Ocula once `Links.OculaStore` is set).
+- [ ] The card: Copy, Edit, Save, Pin.
 - [ ] ★ Copy menu → Copy for chat: the card says "Copied for chat · W × H · N KB"; paste into a chat app and a
       big capture is at most 1568 px on its long edge. A busy full-screen capture over 1 MB pastes as a JPEG.
 - [ ] ★ Overlay menu (settings button on the overlay's bar) → Copy for chat makes Auto-copy use it.

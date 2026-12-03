@@ -25,7 +25,7 @@ public static class Settings
     }
 
     /// <summary>
-    /// Read the text in a capture (on-device OCR) and save it in the PNG's metadata, so image apps such as Ocula can
+    /// Read the text in a capture (on-device OCR) and save it in the PNG's metadata, so image apps can
     /// search it. On by default. Off: no OCR is run for the file and no text is written. This doesn't affect Grab text,
     /// Copy text or Redact personal info, which read the screen's text for their own purposes.
     /// </summary>
@@ -121,12 +121,6 @@ public static class Settings
         set => Values[nameof(CaptureFolder)] = value;
     }
 
-    /// <summary>Send every capture to Ocula when it's installed. Off by default; people opt in.</summary>
-    public static bool SendToOculaAutomatically
-    {
-        get => Get(nameof(SendToOculaAutomatically), false);
-        set => Values[nameof(SendToOculaAutomatically)] = value;
-    }
 
     // ---- Colour & HDR ----
 

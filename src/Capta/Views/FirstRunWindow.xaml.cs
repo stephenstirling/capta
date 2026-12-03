@@ -9,7 +9,7 @@ namespace Capta.Views;
 
 /// <summary>
 /// First-run setup (design/mockups/FirstRun.html): welcome, Print Screen, startup and theme,
-/// Ocula and the capture folder, done. Shown once; closing it counts as done.
+/// the capture folder, done. Shown once; closing it counts as done.
 /// </summary>
 public sealed partial class FirstRunWindow : Window
 {
@@ -54,10 +54,6 @@ public sealed partial class FirstRunWindow : Window
         {
             if (!_loading) Settings.StartQuietly = StartQuietly.IsOn;
         };
-        SendToOcula.Toggled += (_, _) =>
-        {
-            if (!_loading) Settings.SendToOculaAutomatically = SendToOcula.IsOn;
-        };
 
         // Closing early still counts as done; everything is also in Startup & shortcuts.
         Closed += (_, _) => Settings.FirstRunDone = true;
@@ -70,7 +66,6 @@ public sealed partial class FirstRunWindow : Window
         {
             StartWithWindows.IsOn = StartupTaskService.IsEnabled(await StartupTaskService.GetStateAsync());
             StartQuietly.IsOn = Settings.StartQuietly;
-            SendToOcula.IsOn = Settings.SendToOculaAutomatically;
         }
         finally
         {
@@ -78,7 +73,6 @@ public sealed partial class FirstRunWindow : Window
         }
         UpdateThemeRings();
         UpdateFolderText();
-        await UpdateOculaAsync();
         SetPrintScreenOwnership(windowsOwnsPrintScreen);
         ShowStep(0);
 
@@ -161,26 +155,7 @@ public sealed partial class FirstRunWindow : Window
 
     private Style Ring(bool on) => (Style)Root.Resources[on ? "RingOn" : "RingOff"];
 
-    // ---- Ocula and the capture folder ----
-
-    private async Task UpdateOculaAsync()
-    {
-        var installed = await CaptureActions.IsOculaInstalledAsync();
-        OculaCheck.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
-        SendToOcula.IsEnabled = installed;
-        if (installed)
-        {
-            OculaTitle.Text = "Ocula is installed";
-            OculaDetail.Text = "Captures appear in its \"All captures\" smart folder, searchable by the text inside them.";
-            FolderNote.Text = "Save starts in this folder.";
-        }
-        else
-        {
-            OculaTitle.Text = "Ocula is coming soon";
-            OculaDetail.Text = "A free companion app for browsing and searching your captures, coming to the Microsoft Store.";
-            FolderNote.Text = "Until then, Save starts in the folder above.";
-        }
-    }
+    // ---- The capture folder ----
 
     private void UpdateFolderText()
     {

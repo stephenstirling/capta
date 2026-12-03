@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Stirling brand palette: the single theme dictionary for Capta (and later Ocula).
+    Stirling brand palette: the single theme dictionary for Capta.
     Token values come from design/xaml/CaptaTheme.xaml and design/mockups/*.html;
     update them here, not in a second dictionary.
 
@@ -192,7 +192,7 @@
             <!-- Text and icons on CaptaRecord -->
             <Color x:Key="CaptaOnRecordColor">#FFFFFF</Color>
             <SolidColorBrush x:Key="CaptaOnRecordBrush" Color="{StaticResource CaptaOnRecordColor}" />
-            <!-- Video length badge on thumbnails (Ocula.html) -->
+            <!-- Video length badge on thumbnails -->
             <Color x:Key="CaptaVideoBadgeColor">#CC0A0B0D</Color>
             <SolidColorBrush x:Key="CaptaVideoBadgeBrush" Color="{StaticResource CaptaVideoBadgeColor}" />
             <Color x:Key="CaptaVideoBadgeTextColor">#ECEEF1</Color>
