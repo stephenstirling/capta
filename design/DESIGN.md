@@ -102,6 +102,12 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
     button on the card, no "Open all captures in Ocula" in the tray, no Ocula setting in the overlay, and the first-run
     step 3 is just "Where captures go" (the capture folder).
 
+12. **The capture delay counts down on screen** (2026-12-04; not in the mockups). While a 3, 5 or 10 second delay runs,
+    a pill near the bottom of the screen under the cursor reads "Capturing in 3" with a **Cancel** button, styled like
+    the recording bar (floating surface, minimal shadow, the number in the accent text colour, Cascadia Mono). It never
+    takes focus, so a menu opened for the capture stays open; it is excluded from captures and closes before the capture
+    runs. Cancel abandons the capture. Used by both delay routes: the toolbar or tray delay, and the overlay's delay menu.
+
 ## Visual rules
 
 - **Fonts:** Segoe UI Variable Text for UI; Cascadia Mono for sizes, coordinates, hex values and shortcut keys.
