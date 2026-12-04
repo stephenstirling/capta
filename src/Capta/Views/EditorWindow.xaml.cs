@@ -22,7 +22,7 @@ using Windows.UI;
 
 namespace Capta.Views;
 
-public enum EditorTool { Select, Crop, Pen, Highlighter, Arrow, Shape, Text, Step, Pixelate, Eraser }
+public enum EditorTool { Select, Crop, Pen, Highlighter, Arrow, Shape, Text, Step, Blur, Pixelate, Eraser }
 
 /// <summary>
 /// The markup editor (design/mockups/Editor.html): tools along the top, the capture on a canvas, and a side panel with
@@ -279,7 +279,8 @@ public sealed partial class EditorWindow : Window
         Add(VirtualKey.R, 0, () => SelectTool(EditorTool.Shape));
         Add(VirtualKey.T, 0, () => SelectTool(EditorTool.Text));
         Add(VirtualKey.N, 0, () => SelectTool(EditorTool.Step));
-        Add(VirtualKey.B, 0, () => SelectTool(EditorTool.Pixelate));
+        Add(VirtualKey.B, 0, () => SelectTool(EditorTool.Blur));
+        Add(VirtualKey.X, 0, () => SelectTool(EditorTool.Pixelate));
         Add(VirtualKey.E, 0, () => SelectTool(EditorTool.Eraser));
         Add(VirtualKey.Z, VirtualKeyModifiers.Control, _document.Undo);
         Add(VirtualKey.Y, VirtualKeyModifiers.Control, _document.Redo);
@@ -410,10 +411,10 @@ public sealed partial class EditorWindow : Window
                 if (ReferenceEquals(mark, _moving) && _selected != _moving) continue;
                 if (_textOpen && ReferenceEquals(mark, _editingText)) continue;
                 if (_erased.Contains(mark)) continue;
-                MarkupRenderer.Draw(ds, mark, _document, _pixelated);
+                MarkupRenderer.Draw(ds, mark, _document, _image, _pixelated);
             }
-            if (_moving is not null && _selected is not null && _selected != _moving) MarkupRenderer.Draw(ds, _selected, _document, _pixelated);
-            if (_draft is not null) MarkupRenderer.Draw(ds, _draft, _document, _pixelated);
+            if (_moving is not null && _selected is not null && _selected != _moving) MarkupRenderer.Draw(ds, _selected, _document, _image, _pixelated);
+            if (_draft is not null) MarkupRenderer.Draw(ds, _draft, _document, _image, _pixelated);
         }
 
         var pixelsPerDip = ScreenToImage(1);
@@ -498,6 +499,9 @@ public sealed partial class EditorWindow : Window
             case EditorTool.Pixelate:
                 _draft = new PixelateMark(MarkRect.FromCorners(at, at));
                 break;
+            case EditorTool.Blur:
+                _draft = new BlurMark(MarkRect.FromCorners(at, at), MarkupRenderer.BlurRadius * _unit);
+                break;
             case EditorTool.Text:
                 _dragging = false;
                 Canvas.ReleasePointerCapture(e.Pointer);
@@ -581,6 +585,9 @@ public sealed partial class EditorWindow : Window
             case EditorTool.Pixelate when _draft is PixelateMark:
                 _draft = new PixelateMark(MarkRect.FromCorners(_dragStart, at));
                 break;
+            case EditorTool.Blur when _draft is BlurMark blur:
+                _draft = blur with { Rect = MarkRect.FromCorners(_dragStart, at) };
+                break;
             case EditorTool.Eraser:
                 Erase(at, ScreenToImage(HitTolerance));
                 break;
@@ -630,6 +637,9 @@ public sealed partial class EditorWindow : Window
                 break;
             case EditorTool.Pixelate when _draft is PixelateMark area && area.Rect.Width > tiny && area.Rect.Height > tiny:
                 _document.Add(area);
+                break;
+            case EditorTool.Blur when _draft is BlurMark blurred && blurred.Rect.Width > tiny && blurred.Rect.Height > tiny:
+                _document.Add(blurred);
                 break;
             case EditorTool.Eraser when _erased.Count > 0:
                 _document.Remove(_erased); // one undo step for the whole drag

@@ -82,6 +82,16 @@ public class MarkupTests
     }
 
     [Fact]
+    public void BlurAndPixelateAreasAreSelectedAnywhereInside()
+    {
+        var doc = new MarkupDocument(300, 300);
+        var blur = new BlurMark(new MarkRect(10, 10, 100, 40), 12);
+        doc.Add(blur);
+        Assert.Same(blur, doc.HitTest(new(60, 30), 2));
+        Assert.Equal(new MarkRect(15, 20, 100, 40), ((BlurMark)blur.Offset(new(5, 10))).Rect);
+    }
+
+    [Fact]
     public void MovingAMarkIsOneUndoStep()
     {
         var doc = new MarkupDocument(100, 100);

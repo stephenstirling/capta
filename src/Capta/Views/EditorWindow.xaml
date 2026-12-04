@@ -145,7 +145,10 @@
                     <ToggleButton Style="{StaticResource Tool}" Tag="Step" Click="OnTool" ToolTipService.ToolTip="Numbered step (N)" AutomationProperties.Name="Numbered step">
                         <c:LineIcon Size="19" Data="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM11 9l2-1v8" />
                     </ToggleButton>
-                    <ToggleButton Style="{StaticResource Tool}" Tag="Pixelate" Click="OnTool" ToolTipService.ToolTip="Pixelate, to hide text (B)" AutomationProperties.Name="Pixelate">
+                    <ToggleButton Style="{StaticResource Tool}" Tag="Blur" Click="OnTool" ToolTipService.ToolTip="Blur (B)" AutomationProperties.Name="Blur">
+                        <c:LineIcon Size="19" Data="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM9.5 14.5a2.5 2.5 0 0 0 2.5 2.5" />
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource Tool}" Tag="Pixelate" Click="OnTool" ToolTipService.ToolTip="Pixelate: the safest way to hide text (X)" AutomationProperties.Name="Pixelate">
                         <c:LineIcon Size="19" StrokeWidth="1.6" Data="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4zM8 16h4v4H8zM16 16h4v4h-4z" />
                     </ToggleButton>
                     <ToggleButton Style="{StaticResource Tool}" Tag="Eraser" Click="OnTool" ToolTipService.ToolTip="Eraser: click or drag over marks (E)" AutomationProperties.Name="Eraser">

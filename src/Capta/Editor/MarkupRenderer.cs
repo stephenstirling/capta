@@ -1,6 +1,7 @@
 using System.Numerics;
 using Capta.Capture;
 using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using Stirling.Shared;
@@ -21,6 +22,9 @@ public static class MarkupRenderer
     private const float TextPadX = 12, TextPadY = 7, TextRadius = 8;
 
     public const float StepRadius = 15;
+
+    /// <summary>Blur strength in DIPs: strong enough that 14 px interface text can't be read through it.</summary>
+    public const float BlurRadius = 12;
     private const float StepRing = 3, StepFontSize = 14;
 
     private const byte HighlighterAlpha = 0x73; // 45%, as in mockups/Editor.html
@@ -66,19 +70,35 @@ public static class MarkupRenderer
     }
 
     /// <summary>
-    /// Draws every mark. <paramref name="pixelated"/> is the whole capture run through <see cref="Pixelator"/>;
-    /// pixelate marks show their part of it.
+    /// Draws every mark. <paramref name="image"/> is the capture, which blur marks blur; <paramref name="pixelated"/>
+    /// is the whole capture run through <see cref="Pixelator"/>, which pixelate marks show their part of.
     /// </summary>
-    public static void DrawMarks(CanvasDrawingSession ds, MarkupDocument document, CanvasBitmap pixelated, IEnumerable<Mark>? extra = null)
+    public static void DrawMarks(CanvasDrawingSession ds, MarkupDocument document, CanvasBitmap image, CanvasBitmap pixelated)
     {
-        foreach (var mark in document.State.Marks.Concat(extra ?? []))
-            Draw(ds, mark, document, pixelated);
+        foreach (var mark in document.State.Marks)
+            Draw(ds, mark, document, image, pixelated);
     }
 
-    public static void Draw(CanvasDrawingSession ds, Mark mark, MarkupDocument document, CanvasBitmap pixelated)
+    public static void Draw(CanvasDrawingSession ds, Mark mark, MarkupDocument document, CanvasBitmap image, CanvasBitmap pixelated)
     {
         switch (mark)
         {
+            case BlurMark b:
+            {
+                var (x, y, w, h) = b.Rect.ToPixels(document.Width, document.Height);
+                if (w == 0 || h == 0) break;
+                // Blurs the capture itself, not what earlier marks drew, and samples beyond the area's edges, so its
+                // border blends in. Hard borders stop the image's own edges fading to transparent.
+                using var blur = new GaussianBlurEffect
+                {
+                    Source = image,
+                    BlurAmount = b.Radius,
+                    BorderMode = EffectBorderMode.Hard,
+                    Optimization = EffectOptimization.Quality,
+                };
+                using (ds.CreateLayer(1, new Rect(x, y, w, h))) ds.DrawImage(blur);
+                break;
+            }
             case PixelateMark p:
             {
                 var (x, y, w, h) = p.Rect.ToPixels(document.Width, document.Height);
@@ -149,7 +169,7 @@ public static class MarkupRenderer
             ds.Clear(Color.FromArgb(0, 0, 0, 0));
             ds.Transform = Matrix3x2.CreateTranslation(-x, -y);
             ds.DrawImage(image, 0, 0);
-            DrawMarks(ds, document, pixelated);
+            DrawMarks(ds, document, image, pixelated);
         }
         var pixels = target.GetPixelBytes();
         return source.WithNewSdrPixels(w, h, pixels);

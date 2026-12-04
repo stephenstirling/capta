@@ -149,6 +149,19 @@ public sealed record PixelateMark(MarkRect Rect) : Mark
     public override float DistanceTo(Vector2 p) => MarkGeometry.DistanceToRect(p, Rect);
 }
 
+/// <summary>
+/// An area shown blurred. Softer-looking than <see cref="PixelateMark"/>, but a light blur can leave large text
+/// legible, so <paramref name="Radius"/> (the blur's standard deviation, in image pixels) is kept strong.
+/// </summary>
+public sealed record BlurMark(MarkRect Rect, float Radius) : Mark
+{
+    public override MarkRect Bounds => Rect;
+
+    public override Mark Offset(Vector2 by) => this with { Rect = Rect.Offset(by) };
+
+    public override float DistanceTo(Vector2 p) => MarkGeometry.DistanceToRect(p, Rect);
+}
+
 public static class MarkGeometry
 {
     public static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
