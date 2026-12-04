@@ -85,6 +85,9 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
    downloads or installs anything itself. Startup & shortcuts has an off switch. When running from the Microsoft
    Store (`Package.Current.SignatureKind == Store`) the check, the tray row and the switch are hidden and Settings
    says "Updates come from the Microsoft Store".
+   When Integra installed Capta (it is in Integra's `installed.json`), Integra does the updating: there is no daily
+   check, Settings says "Updates come from Integra" with an **Open Integra** link in place of the switch and Check
+   now, and the tray menu's "Check for updates" opens Integra.
 10. **The theme can be changed after setup.** Startup & shortcuts has an **Appearance** section (between Startup and
     Capture) with a "Theme" row: a System / Light / Dark segmented control, the same control and brushes as Colour &
     HDR's highlight roll-off. System (the default) follows the Windows light or dark mode. Choosing one applies to every

@@ -362,10 +362,17 @@
                                     TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <!-- Updates: the website build asks GitHub Releases; Store builds are updated by the Store. -->
+                            <!-- Updates: the website build asks GitHub Releases; Store builds are updated by the Store, and Integra updates what it installed. -->
                             <StackPanel>
                                 <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionLabel}" Text="UPDATES" />
                                 <TextBlock x:Name="StoreUpdatesText" MinHeight="48" VerticalAlignment="Center" Visibility="Collapsed" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="Updates come from the Microsoft Store" />
+                                <Grid x:Name="IntegraUpdates" MinHeight="48" Visibility="Collapsed">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Updates come from Integra" />
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="Integra installed Capta, so it checks for and installs new versions" />
+                                    </StackPanel>
+                                    <HyperlinkButton x:Name="OpenIntegraLink" HorizontalAlignment="Right" Padding="8,4" Click="OnOpenIntegra" Content="Open Integra" />
+                                </Grid>
                                 <StackPanel x:Name="WebsiteUpdates">
                                     <Grid MinHeight="48">
                                         <StackPanel VerticalAlignment="Center">
