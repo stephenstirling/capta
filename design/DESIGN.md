@@ -24,7 +24,7 @@ Colours, shapes and fonts are **not** here. They live in one place only: `src/St
 | Colour & HDR settings | `07-colour-and-hdr.png` | `Hdr.html` | `Views/ColourHdrWindow.xaml` | Built (monitor correction off by default) |
 | First-run setup | `08-first-run.png` | `FirstRun.html` | `Views/FirstRunWindow.xaml` | Built |
 | App icon | `09-app-icon.png` | `Icon.html` | `Stirling.Shared/Assets/Capta` | Done (concept A) |
-| Editor, dark / light | `10-…`, `11-…` | `Editor.html`, `EditorLight.html` | **not in Capta** | Reference only; Ocula is discontinued |
+| Editor, dark / light | `10-…`, `11-…` | `Editor.html`, `EditorLight.html` | `Views/EditorWindow.xaml`, `Editor/` | Built without the Ocula parts (Decision 3) |
 | Ocula captures folder | `12-ocula-captures-folder.png` | `Ocula.html` | **not in Capta** | Reference only; Ocula is discontinued |
 
 Mockup details that are scenery, not UI to build: the grey placeholder windows and taskbar behind each screen, and the yellow "Display 1 is in HDR" tooltip (a hover tooltip on the HDR badge).
@@ -47,7 +47,19 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
    something long-running. The overlay's Enter hint shows only in those modes.
    **Esc** clears a selection that's being drawn or adjusted (and a drag in progress, so releasing the mouse then
    captures nothing); Esc again, or with nothing selected, cancels the capture. In Window mode Esc always cancels.
-3. **Edit** opens the default image app. Button label and tooltip say just "Edit". Capta does not get its own editor.
+3. **Edit** opens Capta's markup editor (changed 2026-12-04; it used to open the default image app). The editor is
+   `Editor.html` / `EditorLight.html` without the Ocula parts:
+   - Tools: Select, Crop, Pen, Highlighter, Arrow, Box, Text, Numbered step, Pixelate and Eraser (keys V C P H A R T N
+     B E), four mark colours (amber, `CaptaMarkupRed`, `CaptaMarkupBlue`, `CaptaMarkupWhite`), a 2/4/6/8 px width,
+     undo and redo. The mockup's "Blur" tool is **Pixelate**: coarse blocks on a grid fixed to the image, because a
+     blur can be undone (Decision 6). Text is an amber-style callout label, as in the mockup.
+   - Marks are drawn in DIPs of the screen the capture came from, so 4 px looks the same on a 150% screen.
+   - **Done**, the amber primary in place of "Send to Ocula", writes the marked-up image back to the capture, copies it
+     and closes; the card reappears with it. Its menu has "Open in another app", the old Edit. Copy, Save as… and Pin
+     work on the marked-up image without closing. Closing with marks that weren't kept asks first.
+   - Side panel: Capture (source, window, mode, size, captured), the Personal info card (Undo / Redact again) and
+     Text in image with Copy all. Status bar: zoom, size, format and the HDR badge.
+   - Marks are SDR, so a marked-up capture has no HDR original; a crop alone keeps it.
 4. **One theme file:** `src/Stirling.Shared/Themes/Colors.xaml`. There is no theme file in `design/`.
 5. **Floating windows use a minimal shadow:** 2 px y-offset, 8 px blur, 22% black (`Interop.Shadow.Attach`). This
    overrides the mockups' `0 18px 44px` shadows. It applies to the toolbar, the after-capture card, the recording

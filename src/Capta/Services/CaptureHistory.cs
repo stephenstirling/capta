@@ -22,6 +22,7 @@ public sealed class CaptureHistory
 
     private readonly List<CaptureResult> _items = [];
     private readonly Dictionary<CaptureResult, string> _files = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<CaptureResult> _imageChanged = new(ReferenceEqualityComparer.Instance); // guarded by itself
     private readonly SemaphoreSlim _io = new(1, 1);
     private readonly CoalescingWorker _saver;
     private readonly string _folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Recent");
@@ -87,6 +88,13 @@ public sealed class CaptureHistory
         }
     }
 
+    /// <summary>A listed capture's image was replaced (the editor's Done), so its saved copy is written again.</summary>
+    public void ImageChanged(CaptureResult result)
+    {
+        lock (_imageChanged) _imageChanged.Add(result);
+        _saver.Request();
+    }
+
     /// <summary>Re-writes the index (e.g. after a capture is saved and gains a path).</summary>
     public void Update() => _saver.Request();
 
@@ -104,6 +112,11 @@ public sealed class CaptureHistory
         try
         {
             Directory.CreateDirectory(_folder);
+            lock (_imageChanged)
+            {
+                foreach (var changed in _imageChanged) _files.Remove(changed);
+                _imageChanged.Clear();
+            }
 
             // The list can change while an image is encoding, so work from a copy and re-check each item.
             foreach (var item in _items.ToList())

@@ -466,6 +466,30 @@ public partial class App : Application
         _card.Show(result, copied, status, success);
     }
 
+    /// <summary>
+    /// Opens the markup editor on a capture (the card's and a pin's Edit). Done writes the marked-up image back to the
+    /// capture, so the card that reappears, recent captures and later pins show it.
+    /// </summary>
+    public void OpenEditor(CaptureResult result)
+    {
+        try
+        {
+            var editor = new EditorWindow(result);
+            editor.PinRequested += Pin;
+            editor.Applied += applied =>
+            {
+                _history.ImageChanged(applied);
+                ShowCard(applied, copied: true, status: "Marked-up capture copied");
+            };
+            editor.ShowOnMonitor();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Opening the editor failed", ex);
+            _tray?.ShowError("Couldn't open the editor", ex.Message);
+        }
+    }
+
     public void ShowTrayFlyout()
     {
         _flyout ??= new TrayFlyoutWindow(this);
