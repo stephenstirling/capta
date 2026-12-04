@@ -160,6 +160,13 @@ public sealed class CapturedImage
     public CapturedImage WithPixels(byte[] pixels, ushort[]? hdrPixels) =>
         Derive(Width, Height, pixels, hdrPixels, HasTransparency);
 
+    /// <summary>
+    /// A new SDR image of any size drawn from this one (the editor's output), keeping how its colours are to be
+    /// output. It has no HDR original: what was drawn on it exists only in SDR.
+    /// </summary>
+    public CapturedImage WithNewSdrPixels(int width, int height, byte[] pixels) =>
+        Derive(width, height, pixels, null, HasTransparency);
+
     /// <summary>A new image from this one's pixels, keeping how its colours are to be output.</summary>
     private CapturedImage Derive(int width, int height, byte[] pixels, ushort[]? hdr, bool transparent) =>
         new(width, height, pixels)

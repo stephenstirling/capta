@@ -437,7 +437,7 @@ public sealed partial class CaptureCardWindow : Window
             if (_current.VideoPath is { } video)
                 await Windows.System.Launcher.LaunchFileAsync(await Windows.Storage.StorageFile.GetFileFromPathAsync(video));
             else
-                await CaptureActions.EditAsync(_current);
+                ((App)Application.Current).OpenEditor(_current);
             Hide();
         });
     }

@@ -245,17 +245,7 @@ public sealed partial class PinWindow : Window
         await ImageExport.CopyToClipboardAsync(_image);
     }
 
-    private async void OnEdit(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await CaptureActions.EditAsync(_capture);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Pin edit failed", ex);
-        }
-    }
+    private void OnEdit(object sender, RoutedEventArgs e) => ((App)Application.Current).OpenEditor(_capture);
 
     private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => Close();
 

@@ -24,6 +24,8 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="H.NotifyIcon.WinUI" />
+    <!-- Draws the editor's canvas and renders marked-up captures at full resolution. -->
+    <PackageReference Include="Microsoft.Graphics.Win2D" />
   </ItemGroup>
 
   <ItemGroup>

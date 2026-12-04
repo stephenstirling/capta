@@ -197,6 +197,21 @@
             <SolidColorBrush x:Key="CaptaVideoBadgeBrush" Color="{StaticResource CaptaVideoBadgeColor}" />
             <Color x:Key="CaptaVideoBadgeTextColor">#ECEEF1</Color>
             <SolidColorBrush x:Key="CaptaVideoBadgeTextBrush" Color="{StaticResource CaptaVideoBadgeTextColor}" />
+            <!-- Editor (mockups/Editor.html, EditorLight.html): the inset tool and colour groups, and the dot grid on the canvas -->
+            <Color x:Key="CaptaToolGroupColor">#1D2025</Color>
+            <SolidColorBrush x:Key="CaptaToolGroupBrush" Color="{StaticResource CaptaToolGroupColor}" />
+            <Color x:Key="CaptaCanvasDotColor">#22262C</Color>
+            <SolidColorBrush x:Key="CaptaCanvasDotBrush" Color="{StaticResource CaptaCanvasDotColor}" />
+            <!-- Mark colours in the editor, the same in every theme (the first is CaptaAccent); mirrored in StirlingColors -->
+            <Color x:Key="CaptaMarkupRedColor">#FF6B4A</Color>
+            <SolidColorBrush x:Key="CaptaMarkupRedBrush" Color="{StaticResource CaptaMarkupRedColor}" />
+            <Color x:Key="CaptaMarkupBlueColor">#4DA3FF</Color>
+            <SolidColorBrush x:Key="CaptaMarkupBlueBrush" Color="{StaticResource CaptaMarkupBlueColor}" />
+            <Color x:Key="CaptaMarkupWhiteColor">#F5F5F5</Color>
+            <SolidColorBrush x:Key="CaptaMarkupWhiteBrush" Color="{StaticResource CaptaMarkupWhiteColor}" />
+            <!-- Dashed outline around the selected mark -->
+            <Color x:Key="CaptaMarkupSelectionColor">#4DA3FF</Color>
+            <SolidColorBrush x:Key="CaptaMarkupSelectionBrush" Color="{StaticResource CaptaMarkupSelectionColor}" />
             <!-- Fluent control overrides, mapped onto the tokens above. -->
             <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource CaptaAccentColor}" />
             <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource CaptaAccentColor}" Opacity="0.9" />
@@ -365,6 +380,21 @@
             <SolidColorBrush x:Key="CaptaVideoBadgeBrush" Color="{StaticResource CaptaVideoBadgeColor}" />
             <Color x:Key="CaptaVideoBadgeTextColor">#ECEEF1</Color>
             <SolidColorBrush x:Key="CaptaVideoBadgeTextBrush" Color="{StaticResource CaptaVideoBadgeTextColor}" />
+            <!-- Editor (mockups/Editor.html, EditorLight.html): the inset tool and colour groups, and the dot grid on the canvas -->
+            <Color x:Key="CaptaToolGroupColor">#F1F2F4</Color>
+            <SolidColorBrush x:Key="CaptaToolGroupBrush" Color="{StaticResource CaptaToolGroupColor}" />
+            <Color x:Key="CaptaCanvasDotColor">#D3D7DD</Color>
+            <SolidColorBrush x:Key="CaptaCanvasDotBrush" Color="{StaticResource CaptaCanvasDotColor}" />
+            <!-- Mark colours in the editor, the same in every theme (the first is CaptaAccent); mirrored in StirlingColors -->
+            <Color x:Key="CaptaMarkupRedColor">#FF6B4A</Color>
+            <SolidColorBrush x:Key="CaptaMarkupRedBrush" Color="{StaticResource CaptaMarkupRedColor}" />
+            <Color x:Key="CaptaMarkupBlueColor">#4DA3FF</Color>
+            <SolidColorBrush x:Key="CaptaMarkupBlueBrush" Color="{StaticResource CaptaMarkupBlueColor}" />
+            <Color x:Key="CaptaMarkupWhiteColor">#F5F5F5</Color>
+            <SolidColorBrush x:Key="CaptaMarkupWhiteBrush" Color="{StaticResource CaptaMarkupWhiteColor}" />
+            <!-- Dashed outline around the selected mark -->
+            <Color x:Key="CaptaMarkupSelectionColor">#4DA3FF</Color>
+            <SolidColorBrush x:Key="CaptaMarkupSelectionBrush" Color="{StaticResource CaptaMarkupSelectionColor}" />
             <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource CaptaAccentColor}" />
             <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource CaptaAccentColor}" Opacity="0.9" />
             <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource CaptaAccentColor}" Opacity="0.8" />
@@ -455,6 +485,12 @@
             <SolidColorBrush x:Key="CaptaOnRecordBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush x:Key="CaptaVideoBadgeBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="CaptaVideoBadgeTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="CaptaToolGroupBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="CaptaCanvasDotBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="CaptaMarkupRedBrush" Color="#FF6B4A" />
+            <SolidColorBrush x:Key="CaptaMarkupBlueBrush" Color="#4DA3FF" />
+            <SolidColorBrush x:Key="CaptaMarkupWhiteBrush" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="CaptaMarkupSelectionBrush" Color="{ThemeResource SystemColorHighlightColor}" />
 </ResourceDictionary>
 
     </ResourceDictionary.ThemeDictionaries>
