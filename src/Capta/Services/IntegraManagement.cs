@@ -15,9 +15,22 @@ public static class IntegraManagement
     public static string ListPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Integra", "installed.json");
 
-    /// <summary>Integra.exe where Integra's installer puts it (per user, no admin), or null when it isn't there.</summary>
+    // Integra's installer is per user, so its Inno Setup uninstall entry (AppId in Integra's installer/Integra.iss) is under HKCU.
+    private const string IntegraUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F2B8C1E-4D7A-4C3B-9E15-7A1D3B0C9F42}_is1";
+
+    /// <summary>Integra.exe, from its uninstall entry or its default folder (per user, no admin); null when it isn't installed.</summary>
     public static string? IntegraExePath()
     {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(IntegraUninstallKey);
+            if (key?.GetValue("InstallLocation") is string folder && File.Exists(Path.Combine(folder, "Integra.exe")))
+                return Path.Combine(folder, "Integra.exe");
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or IOException or UnauthorizedAccessException)
+        {
+            Log.Info($"Integra's uninstall entry couldn't be read: {ex.Message}");
+        }
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Integra", "Integra.exe");
         return File.Exists(path) ? path : null;
     }
