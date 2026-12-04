@@ -160,8 +160,8 @@ public partial class App : Application
             return;
         if (IntegraManagement.IsManagedByIntegra())
         {
-            // Integra installed Capta and updates it: no second update card from here. Check now (tray menu,
-            // Settings) still works.
+            // Integra installed Capta and updates it: no second update card from here. "Check for updates" in the
+            // tray menu opens Integra instead.
             Log.Info("Updates are handled by Integra; the daily update check is skipped");
             Settings.LastUpdateCheck = now;
             return;
@@ -186,6 +186,8 @@ public partial class App : Application
     public async void CheckForUpdates()
     {
         if (AboutInfo.IsStoreBuild) return;
+        // Integra installs Capta's updates when it installed Capta, so "Check for updates" asks it rather than GitHub.
+        if (IntegraManagement.IsManagedByIntegra() && IntegraManagement.OpenIntegra()) return;
         try
         {
             Settings.LastUpdateCheck = DateTimeOffset.UtcNow;

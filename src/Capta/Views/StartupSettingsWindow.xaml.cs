@@ -69,12 +69,24 @@ public sealed partial class StartupSettingsWindow : Window
         VersionText.Text = AboutInfo.Version;
         CopyrightText.Text = AboutInfo.Copyright;
         LicenseLink.Content = AboutInfo.License;
-        if (AboutInfo.IsStoreBuild)
-        {
-            WebsiteUpdates.Visibility = Visibility.Collapsed;
-            StoreUpdatesText.Visibility = Visibility.Visible;
-        }
+        ShowUpdateSource();
     }
+
+    /// <summary>
+    /// Who updates Capta: the Store, Integra, or Capta itself from GitHub Releases. Checked each time the window
+    /// opens, because Integra can take Capta over while it's running.
+    /// </summary>
+    private void ShowUpdateSource()
+    {
+        var store = AboutInfo.IsStoreBuild;
+        var integra = !store && IntegraManagement.IsManagedByIntegra();
+        StoreUpdatesText.Visibility = store ? Visibility.Visible : Visibility.Collapsed;
+        IntegraUpdates.Visibility = integra ? Visibility.Visible : Visibility.Collapsed;
+        OpenIntegraLink.Visibility = integra && IntegraManagement.IntegraExePath() is not null ? Visibility.Visible : Visibility.Collapsed;
+        WebsiteUpdates.Visibility = store || integra ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnOpenIntegra(object sender, RoutedEventArgs e) => IntegraManagement.OpenIntegra();
 
     private void Hide()
     {
@@ -218,6 +230,7 @@ public sealed partial class StartupSettingsWindow : Window
             IncludeCursorSwitch.IsOn = Settings.IncludeCursor;
             CheckForUpdatesSwitch.IsOn = Settings.CheckForUpdates;
             SetPrintScreenOwnership(windowsOwnsPrintScreen);
+            ShowUpdateSource();
         }
         finally
         {
