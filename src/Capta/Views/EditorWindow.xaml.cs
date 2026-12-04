@@ -565,7 +565,7 @@ public sealed partial class EditorWindow : Window
                 _draft = null;
                 break;
             case EditorTool.Crop:
-                _cropDraft = MarkRect.FromCorners(_dragStart, shift ? Geometry.Square(_dragStart, at) : at);
+                _cropDraft = MarkRect.FromCorners(_dragStart, shift ? MarkGeometry.Square(_dragStart, at) : at);
                 break;
             case EditorTool.Pen or EditorTool.Highlighter:
                 // Skip points closer than half a screen pixel apart: they add nothing but weight.
@@ -573,10 +573,10 @@ public sealed partial class EditorWindow : Window
                 if (_draft is StrokeMark current) _draft = current with { Points = [.. _strokePoints] };
                 break;
             case EditorTool.Arrow when _draft is ArrowMark arrow:
-                _draft = arrow with { To = shift ? Geometry.Snap45(arrow.From, at) : at };
+                _draft = arrow with { To = shift ? MarkGeometry.Snap45(arrow.From, at) : at };
                 break;
             case EditorTool.Shape when _draft is BoxMark box:
-                _draft = box with { Rect = MarkRect.FromCorners(_dragStart, shift ? Geometry.Square(_dragStart, at) : at) };
+                _draft = box with { Rect = MarkRect.FromCorners(_dragStart, shift ? MarkGeometry.Square(_dragStart, at) : at) };
                 break;
             case EditorTool.Pixelate when _draft is PixelateMark:
                 _draft = new PixelateMark(MarkRect.FromCorners(_dragStart, at));

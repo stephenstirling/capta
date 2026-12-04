@@ -82,7 +82,7 @@ public sealed record StrokeMark(ImmutableArray<Vector2> Points, uint Colour, flo
         if (Points.Length == 1) return MathF.Max(0, Vector2.Distance(p, Points[0]) - Width / 2);
         var best = float.MaxValue;
         for (var i = 1; i < Points.Length; i++)
-            best = MathF.Min(best, Geometry.DistanceToSegment(p, Points[i - 1], Points[i]));
+            best = MathF.Min(best, MarkGeometry.DistanceToSegment(p, Points[i - 1], Points[i]));
         return MathF.Max(0, best - Width / 2);
     }
 }
@@ -96,7 +96,7 @@ public sealed record ArrowMark(Vector2 From, Vector2 To, uint Colour, float Widt
 
     public override Mark Offset(Vector2 by) => this with { From = From + by, To = To + by };
 
-    public override float DistanceTo(Vector2 p) => MathF.Max(0, Geometry.DistanceToSegment(p, From, To) - Width / 2);
+    public override float DistanceTo(Vector2 p) => MathF.Max(0, MarkGeometry.DistanceToSegment(p, From, To) - Width / 2);
 }
 
 /// <summary>An outlined rectangle; only its outline selects it, so marks inside it stay clickable.</summary>
@@ -110,8 +110,8 @@ public sealed record BoxMark(MarkRect Rect, uint Colour, float Width) : Mark
     {
         var r = Rect;
         Vector2 a = new(r.X, r.Y), b = new(r.Right, r.Y), c = new(r.Right, r.Bottom), d = new(r.X, r.Bottom);
-        var edge = MathF.Min(MathF.Min(Geometry.DistanceToSegment(p, a, b), Geometry.DistanceToSegment(p, b, c)),
-            MathF.Min(Geometry.DistanceToSegment(p, c, d), Geometry.DistanceToSegment(p, d, a)));
+        var edge = MathF.Min(MathF.Min(MarkGeometry.DistanceToSegment(p, a, b), MarkGeometry.DistanceToSegment(p, b, c)),
+            MathF.Min(MarkGeometry.DistanceToSegment(p, c, d), MarkGeometry.DistanceToSegment(p, d, a)));
         return MathF.Max(0, edge - Width / 2);
     }
 }
@@ -126,7 +126,7 @@ public sealed record TextMark(Vector2 At, string Text, uint Colour, float FontSi
 
     public override Mark Offset(Vector2 by) => this with { At = At + by };
 
-    public override float DistanceTo(Vector2 p) => Geometry.DistanceToRect(p, Bounds);
+    public override float DistanceTo(Vector2 p) => MarkGeometry.DistanceToRect(p, Bounds);
 }
 
 /// <summary>A numbered circle. Its number isn't stored: it is its place among the steps, so deleting one renumbers the rest.</summary>
@@ -146,10 +146,10 @@ public sealed record PixelateMark(MarkRect Rect) : Mark
 
     public override Mark Offset(Vector2 by) => this with { Rect = Rect.Offset(by) };
 
-    public override float DistanceTo(Vector2 p) => Geometry.DistanceToRect(p, Rect);
+    public override float DistanceTo(Vector2 p) => MarkGeometry.DistanceToRect(p, Rect);
 }
 
-public static class Geometry
+public static class MarkGeometry
 {
     public static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
     {

@@ -109,14 +109,14 @@ public class MarkupTests
     [Fact]
     public void SnappingKeepsLengthAndTurnsToTheNearest45Degrees()
     {
-        var end = Geometry.Snap45(Vector2.Zero, new(100, 10));
+        var end = MarkGeometry.Snap45(Vector2.Zero, new(100, 10));
         Assert.Equal(100.5f, end.Length(), 0.1f);
         Assert.Equal(0, end.Y, 0.01f);
 
-        var diagonal = Geometry.Snap45(Vector2.Zero, new(50, 45));
+        var diagonal = MarkGeometry.Snap45(Vector2.Zero, new(50, 45));
         Assert.Equal(diagonal.X, diagonal.Y, 0.01f);
 
-        Assert.Equal(new Vector2(-30, 30), Geometry.Square(Vector2.Zero, new(-30, 10)));
+        Assert.Equal(new Vector2(-30, 30), MarkGeometry.Square(Vector2.Zero, new(-30, 10)));
     }
 
     [Fact]
