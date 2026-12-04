@@ -141,7 +141,8 @@ public sealed class CaptureCoordinator
 
             // The overlay is gone; give the user time to set the screen up, then freeze again.
             mode = delayed.Mode;
-            await Task.Delay(TimeSpan.FromSeconds(delayed.Seconds));
+            if (!await Views.CountdownWindow.RunAsync(delayed.Seconds))
+                return null;
         }
         switch (selection)
         {

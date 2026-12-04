@@ -240,9 +240,8 @@ public partial class App : Application
         _card?.Hide();
         try
         {
-            if (delaySeconds > 0)
-                await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
-            await _capture!.RunAsync(mode);
+            if (await Views.CountdownWindow.RunAsync(delaySeconds))
+                await _capture!.RunAsync(mode);
         }
         catch (Exception ex)
         {

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capture delay countdown: a small pill near the bottom of the screen. Styled like the floating toolbar (Decision 5 shadow). -->
+<Window
+    x:Class="Capta.Views.CountdownWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Capta.Controls"
+    Title="Capta countdown">
+
+    <!-- Transparent window; the padding leaves room for the panel's shadow. -->
+    <Grid x:Name="Root" Padding="8,4,8,8">
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="ms-appx:///Styles/Floating.xaml" />
+                </ResourceDictionary.MergedDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
+
+        <Grid x:Name="ShadowHost" />
+
+        <Border
+            x:Name="Panel"
+            Padding="16,6,6,6"
+            Background="{ThemeResource CaptaFloatingSurfaceBrush}"
+            BorderBrush="{ThemeResource CaptaFloatingBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource CaptaRadiusToolbar}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="13"
+                    Foreground="{ThemeResource CaptaFloatingTextBrush}"
+                    Text="Capturing in" />
+                <TextBlock
+                    x:Name="SecondsText"
+                    MinWidth="22"
+                    VerticalAlignment="Center"
+                    FontFamily="{StaticResource CaptaMonoFont}"
+                    FontSize="24"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource CaptaAccentTextBrush}"
+                    TextAlignment="Center"
+                    AutomationProperties.LiveSetting="Assertive" />
+                <Button
+                    x:Name="CancelButton"
+                    Height="36"
+                    Padding="12,0"
+                    VerticalAlignment="Center"
+                    BorderThickness="0"
+                    Click="OnCancel"
+                    CornerRadius="10"
+                    Content="Cancel"
+                    ToolTipService.ToolTip="Cancel this capture" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
