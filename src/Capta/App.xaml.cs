@@ -293,7 +293,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("Clipboard failed", ex);
-            _tray?.ShowError("Couldn't copy to the clipboard", ex.Message);
+            _tray?.ShowError("Couldn't copy to the clipboard", ClipboardWriter.Explain(ex));
         }
 
         try

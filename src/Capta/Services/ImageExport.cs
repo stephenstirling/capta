@@ -84,9 +84,7 @@ public static class ImageExport
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetData("PNG", png.CloneStream());
         package.SetBitmap(RandomAccessStreamReference.CreateFromStream(png));
-        Clipboard.SetContent(package);
-        // Keep the data available after Capta exits.
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
     }
 
     /// <summary>
@@ -118,8 +116,7 @@ public static class ImageExport
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetData(format, stream.CloneStream());
         package.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream));
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
         return new ChatCopy(width, height, (long)stream.Size, jpeg);
     }
 
