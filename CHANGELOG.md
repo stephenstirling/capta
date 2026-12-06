@@ -1,10 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.1.4
 
+- **Copying no longer fails when another app is using the clipboard.** Capta waits up to half a second for apps
+  that briefly hold the clipboard (clipboard managers, remote desktop, password managers, Office). If it still
+  can't copy, it says so plainly; press Copy on the capture card to try again.
+- **A markup editor.** Edit on the capture card opens Capta's own editor: arrows, boxes, pen, highlighter, text,
+  numbered steps, pixelate (blur) and crop, with undo.
+- **Capture delay shows a countdown.**
+- **Settings say when Integra keeps Capta up to date**, and Capta finds Integra wherever it is installed.
 - **Ocula is gone from Capta.** The card's Send to Ocula button, the tray's "Open all captures in Ocula", the
-  overlay's "Send captures to Ocula" and the first-run Ocula step are removed. Edit always opens the default image
-  app. Saved PNGs still carry their capture details and recognised text for any image app that reads them.
+  overlay's "Send captures to Ocula" and the first-run Ocula step are removed.
+  Saved PNGs still carry their capture details and recognised text for any image app that reads them.
 
 ## 1.1.3
 
