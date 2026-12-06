@@ -24,8 +24,7 @@ public static partial class CaptureActions
         var file = await StorageFile.GetFileFromPathAsync(path);
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetStorageItems([file]);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
     }
 
     /// <summary>Save As for a recording: copies the MP4. Returns the new path, or null if cancelled.</summary>
@@ -59,16 +58,14 @@ public static partial class CaptureActions
         var file = await SaveTempAsync(capture, "Clipboard", ColourSpace.Srgb);
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetStorageItems([file]);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
     }
 
     public static void CopyText(string text)
     {
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetText(text);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
     }
 
     /// <summary>Recognises text with on-device Windows OCR and copies it. Returns the text, or null if none was found.</summary>
@@ -141,8 +138,7 @@ public static partial class CaptureActions
         await SaveHdrAsync(capture.Image, file.Path);
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         package.SetStorageItems([file]);
-        Clipboard.SetContent(package);
-        Clipboard.Flush();
+        ClipboardWriter.Put(package);
     }
 
     private static Task SaveHdrAsync(CapturedImage image, string path)
