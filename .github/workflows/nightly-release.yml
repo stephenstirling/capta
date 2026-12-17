@@ -1,13 +1,11 @@
 name: Nightly release
 
-# Each night, when the version in src/Capta/Package.appxmanifest has no release tag yet (a PR raised it), tag it,
+# Run by hand only (Actions tab, "Run workflow"), after the owner says go: when the version in src/Capta/Package.appxmanifest has no release tag yet (a PR raised it), tag it,
 # run release.yml on the tag, and publish the release it drafts, so Integra offers the update. Capta's version
 # lives in the manifest, so a release needs that raise; merges without one wait for the next raise.
-# Run it from the Actions tab to release now. A tag pushed with the workflow's own token doesn't start other
+# There is no schedule: releases never happen on their own. A tag pushed with the workflow's own token doesn't start other
 # workflows, so release.yml is started explicitly (workflow_dispatch on the tag).
 on:
-  schedule:
-    - cron: '23 7 * * *'   # 07:23 UTC: 2:23 AM in New York
   workflow_dispatch:
 
 permissions:
