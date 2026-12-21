@@ -12,7 +12,7 @@ anything in **[square brackets]** is something only the maintainer can fill in o
   scrolling screenshots, screen recording, HDR-correct tone-mapping, on-device text recognition. It lives in the
   notification area and takes over the Print Screen key.
 - **Repository:** <https://github.com/stephenstirling/capta> (public)
-- **Licence:** Apache-2.0 ([LICENSE](../LICENSE))
+- **Licence:** MIT ([LICENSE](../LICENSE))
 - **Homepage:** <https://github.com/stephenstirling/capta>
 - **Releases:** <https://github.com/stephenstirling/capta/releases>
 - **Version history:** 1.0.0 (first release), 1.1.0 in preparation; see [CHANGELOG.md](../CHANGELOG.md).
@@ -83,7 +83,7 @@ Each point can be checked by SignPath without taking our word for it.
 **Free and open to the public**
 
 - The repository is **public**, so anyone can read, clone and build it: <https://github.com/stephenstirling/capta>.
-- The licence is **Apache-2.0**, an OSI-approved open-source licence, in [`LICENSE`](../LICENSE) at the repository root,
+- The licence is **MIT**, an OSI-approved open-source licence, in [`LICENSE`](../LICENSE) at the repository root,
   and the README states it.
 - The app is free. There's no paid tier, licence key, account or feature gate. The only money link is a voluntary
   "Buy me a coffee" donation that unlocks nothing (the Microsoft Store listing is also free, in all markets).

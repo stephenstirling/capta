@@ -6,7 +6,7 @@ namespace Capta.Services;
 public static class AboutInfo
 {
     public const string Copyright = "\u00A9 Stephen Stirling";
-    public const string License = "Apache License 2.0";
+    public const string License = "MIT License";
 
     /// <summary>Whether Capta is running from the Microsoft Store, which updates it. False for other builds.</summary>
     public static bool IsStoreBuild
