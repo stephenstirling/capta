@@ -37,6 +37,11 @@
     <EmbeddedResource Include="Capture\DisplayP3.icc" LogicalName="DisplayP3.icc" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The MIT licence travels with the app: it is packaged in the .msix the setup program installs. -->
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Enables the Package and Publish context menu in Visual Studio Solution Explorer. -->
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>

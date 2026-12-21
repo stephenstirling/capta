@@ -67,6 +67,7 @@ jobs:
           $bundle = Get-ChildItem src\Capta\bin -Recurse -Filter *.msixbundle |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $bundle) { throw 'The build produced no .msixbundle.' }
+          ./tools/Test-PackageLicense.ps1 -Bundle $bundle.FullName   # fails the release when LICENSE.txt is missing
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $bundle.FullName dist\
           '{0}: {1:N1} MB' -f $bundle.Name, ($bundle.Length / 1MB)

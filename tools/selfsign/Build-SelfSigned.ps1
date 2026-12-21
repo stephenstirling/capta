@@ -114,6 +114,8 @@ if (-not $InstallOnly) {
         Where-Object { $_.LastWriteTime -ge $started } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $built) { throw 'The build produced no .msixbundle.' }
+    # The setup program installs this bundle, so the licence has to be in it.
+    & (Join-Path $repo 'tools\Test-PackageLicense.ps1') -Bundle $built.FullName
     $bundle = Join-Path $OutputDir $built.Name
     Copy-Item $built.FullName $bundle -Force
 
