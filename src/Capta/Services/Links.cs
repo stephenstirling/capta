@@ -11,7 +11,7 @@ public static class Links
     public static readonly Uri BuyMeACoffee = new("https://buymeacoffee.com/stephenstirling");
 
     public static readonly Uri Releases = new("https://github.com/stephenstirling/capta/releases/latest");
-    public static readonly Uri License = new("https://www.apache.org/licenses/LICENSE-2.0");
+    public static readonly Uri License = new("https://github.com/stephenstirling/capta/blob/main/LICENSE");
 
     public static Task OpenAsync(Uri uri) => Launcher.LaunchUriAsync(uri).AsTask();
 }
