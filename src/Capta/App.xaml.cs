@@ -479,7 +479,7 @@ public partial class App : Application
         Log.Info("Windows' screenshot border setting is off; telling the user once");
         _borderNotice = new BorderNoticeWindow();
         _borderNotice.Closed += (_, _) => _borderNotice = null;
-        _borderNotice.Show(above: _card?.AppWindow);
+        _borderNotice.Show(_card?.AppWindow);
     }
 
     private readonly List<EditorWindow> _editors = []; // open ones

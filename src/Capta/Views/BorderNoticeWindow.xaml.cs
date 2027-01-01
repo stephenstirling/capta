@@ -45,27 +45,47 @@ public sealed partial class BorderNoticeWindow : Window
         Interop.Shadow.Attach(ShadowHost, cornerRadius: 16, offsetY: 2, blur: 8, opacity: 0.22);
         Interop.ClickThroughMargins.Attach(this, Panel);
 
+        // Windows greys the second switch out until the first is on, so name both.
         DetailText.Text = "It surrounds what you capture, because of a Windows setting. To remove it, turn on "
-            + (AppFolders.IsPackaged ? "the switch for Capta." : "\u201CLet desktop apps turn off the screenshot border\u201D.");
+            + "\u201CLet apps turn off the screenshot border\u201D, then "
+            + (AppFolders.IsPackaged ? "Capta" : "\u201CLet desktop apps turn off the screenshot border\u201D") + " under it.";
+        Panel.SizeChanged += (_, _) => Place();
+        Closed += (_, _) => { if (_card is not null) _card.Changed -= OnCardChanged; };
     }
 
-    /// <param name="above">The capture card, which has the same corner.</param>
-    public void Show(AppWindow? above)
-    {
-        var area = WindowHelper.CursorWorkArea();
-        // Move first so the window adopts the target monitor's DPI before sizing.
-        AppWindow.Move(new PointInt32(area.X + area.Width / 2, area.Y + area.Height / 2));
-        var scale = this.GetScale();
+    private AppWindow? _card;
+    private RectInt32 _area;
 
+    /// <param name="card">The capture card, which has the same corner: the notice stays above it.</param>
+    public void Show(AppWindow? card)
+    {
+        _card = card;
+        if (_card is not null) _card.Changed += OnCardChanged; // it settles on its size and place after it is shown
+        _area = WindowHelper.CursorWorkArea();
+        // Move first so the window adopts the target monitor's DPI before sizing.
+        AppWindow.Move(new PointInt32(_area.X + _area.Width / 2, _area.Y + _area.Height / 2));
+        Place();
+        this.BringToFront();
+    }
+
+    private void OnCardChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidPositionChange || args.DidSizeChange || args.DidVisibilityChange) Place();
+    }
+
+    private void Place()
+    {
+        var scale = this.GetScale();
         Root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         var pad = Root.Padding;
         this.ResizeDip(Root.DesiredSize.Width, Root.DesiredSize.Height);
         var size = AppWindow.Size;
-        var bottom = area.Y + area.Height - (int)((MarginDip - pad.Bottom) * scale);
-        if (above is { IsVisible: true } && above.Position.Y > area.Y + size.Height && above.Position.Y < bottom)
-            bottom = above.Position.Y;
-        AppWindow.Move(new PointInt32(area.X + area.Width - size.Width - (int)((MarginDip - pad.Right) * scale), bottom - size.Height));
-        this.BringToFront();
+        var x = _area.X + _area.Width - size.Width - (int)((MarginDip - pad.Right) * scale);
+        var bottom = _area.Y + _area.Height - (int)((MarginDip - pad.Bottom) * scale);
+        if (_card is { IsVisible: true } card && card.Position.X < x + size.Width && card.Position.X + card.Size.Width > x
+            && card.Position.Y < bottom && card.Position.Y + card.Size.Height > bottom - size.Height)
+            bottom = Math.Max(_area.Y + size.Height, card.Position.Y);
+        AppWindow.Move(new PointInt32(x, bottom - size.Height));
     }
 
     private async void OnOpenSetting(object sender, RoutedEventArgs e)

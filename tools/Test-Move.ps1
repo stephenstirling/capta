@@ -81,14 +81,16 @@ function Get-Hashes([string]$Folder) {
     Get-ChildItem $Folder -File | Where-Object Extension -ne '.tmp' | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }
 }
 # A button in any window, as a screen reader finds it. Capta's cards are left out of screenshots, so a picture can't show them.
+function Get-CaptaWindows {
+    foreach ($id in (Get-Process Capta).Id) {
+        [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $id)))
+    }
+}
 function Find-Button([string]$Name) {
     $condition = New-Object Windows.Automation.AndCondition(
         (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
         (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
-    foreach ($id in (Get-Process Capta).Id) {
-        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $id)))
-        foreach ($window in $windows) { $found = $window.FindFirst('Descendants', $condition); if ($found) { return $found } }
-    }
+    foreach ($window in Get-CaptaWindows) { $found = $window.FindFirst('Descendants', $condition); if ($found) { return $found } }
 }
 function Get-StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Capta }   # a runner may have no Run key at all
 function Start-Old { Start-Process "shell:AppsFolder\$family!App" }
@@ -199,7 +201,11 @@ try {
         $button = Find-Button 'Open Windows setting'
         Assert $button 'the border card is on screen, with its button'
         Save-Screen 'border-card'
-        Write-Host "Button: $($button.Current.BoundingRectangle); capture card's Edit: $((Find-Button 'Edit').Current.BoundingRectangle)"
+        $at = $button.Current.BoundingRectangle
+        $onScreen = @(Get-CaptaWindows | Where-Object { -not $_.Current.IsOffscreen } | ForEach-Object { $_.Current.BoundingRectangle })
+        Write-Host "Button: $at; windows: $($onScreen -join ' | ')"
+        Assert ($onScreen.Count -ge 2) 'the capture card is still up too'
+        Assert (@($onScreen | Where-Object { $_.Contains($at) }).Count -eq 1) 'and it does not cover the border card'
         $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         Wait-For { Get-Process SystemSettings -ErrorAction SilentlyContinue } 'its button opens Windows Settings'
         Start-Sleep 4
