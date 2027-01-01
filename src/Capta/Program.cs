@@ -20,12 +20,29 @@ public static class Program
         Capta.Services.Log.Info($"Starting (pid {Environment.ProcessId})");
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
+        if (!Capta.Services.AppFolders.IsPackaged)
+        {
+            // Started by Windows at sign-in, the current folder is another one; window icons are found from it.
+            Environment.CurrentDirectory = AppContext.BaseDirectory;
+            if (args.Any(a => Capta.Services.LaunchSwitches.Has(a, Capta.Services.LaunchSwitches.Register)))
+            {
+                Capta.Services.StartupEntry.Current.PointHere();
+                return 0;
+            }
+            if (args.Any(a => Capta.Services.LaunchSwitches.Has(a, Capta.Services.LaunchSwitches.UninstallCleanup)))
+            {
+                Capta.Services.StartupEntry.Current.Set(false);
+                return 0;
+            }
+        }
+
         var quit = args.Any(a => Capta.Services.LaunchSwitches.AsksToQuit(a));
         if (RedirectToExistingInstance(quit))
         {
             Capta.Services.Log.Info(quit ? "Quit requested; handed to the running instance, or nothing was running" : "Redirected activation to the running instance");
             return 0;
         }
+        if (!Capta.Services.Mover.BeforeStart()) return 1;
 
         Application.Start(p =>
         {

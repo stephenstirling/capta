@@ -7,16 +7,12 @@ using Capta.Recording;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
-using Windows.Storage;
 using Windows.Graphics;
 
 namespace Capta;
 
 public partial class App : Application
 {
-    // Unchanged from the old notice window so existing installs don't see the explanation twice.
-    private const string NoticeShownKey = "PrintScreenNotice.Shown";
-
     private TrayIconService? _tray;
     private PrintScreenHook? _hook;
     private PrintScreenOwnership? _ownership;
@@ -86,10 +82,9 @@ public partial class App : Application
         OnPrintScreenOwnershipChanged(_ownership.WindowsOwnsKey);
 
         // Explain the Print Screen conflict once; afterwards the tray menu carries the warning.
-        var settings = ApplicationData.Current.LocalSettings.Values;
-        var explainConflict = _ownership.WindowsOwnsKey && !settings.ContainsKey(NoticeShownKey);
+        var explainConflict = _ownership.WindowsOwnsKey && !Settings.PrintScreenExplained;
         if (explainConflict)
-            settings[NoticeShownKey] = true;
+            Settings.PrintScreenExplained = true;
         if (!Settings.FirstRunDone)
             ShowFirstRun(); // covers the Print Screen conflict as its second step
         else if (explainConflict || !Settings.StartQuietly)
@@ -99,6 +94,7 @@ public partial class App : Application
 
         await StartupTaskService.EnsureEnabledOnFirstRunAsync();
         await _tray.RefreshStartupStateAsync();
+        _ = Task.Run(Mover.AfterStart); // Capta is up: a 1.1 whose data was moved can go now
     }
 
     private void OnHotkey(HotkeyAction action)
@@ -300,6 +296,8 @@ public partial class App : Application
         {
             _history.Add(result);
             ShowCard(result, copied, status);
+            ExplainBorderOnce();
+            Mover.CaptureTaken();
         }
         catch (Exception ex)
         {
@@ -357,6 +355,7 @@ public partial class App : Application
             var item = WinRTInterop.CreateItemForMonitor(monitor.Handle);
             var crop = new RectInt32(area.X - monitor.Bounds.X, area.Y - monitor.Bounds.Y, area.Width, area.Height);
             var microphone = Settings.RecordMicrophone && await MicrophoneAccess.RequestAsync();
+            await BorderAccess.RequestAsync();
             _recorder = await ScreenRecorder.StartAsync(item, crop, path, Settings.RecordSystemAudio, microphone);
             _recorded = (monitor, new RectInt32(area.X, area.Y, _recorder.Width, _recorder.Height));
             Log.Info($"Recording {_recorder.Width}x{_recorder.Height} to {path}");
@@ -376,7 +375,9 @@ public partial class App : Application
                     if (on && !await MicrophoneAccess.RequestAsync())
                     {
                         _tray?.ShowError("Microphone not available",
-                            "Allow Capta to use the microphone in Settings > Privacy & security > Microphone.");
+                            AppFolders.IsPackaged
+                                ? "Allow Capta to use the microphone in Settings > Privacy & security > Microphone."
+                                : "Turn on \"Let desktop apps access your microphone\" in Settings > Privacy & security > Microphone.");
                         return false;
                     }
                     Settings.RecordMicrophone = on;
@@ -434,6 +435,7 @@ public partial class App : Application
             };
             _history.Add(result);
             ShowCard(result, status: $"Saved to {Path.GetFileName(Path.GetDirectoryName(recorder.Path))}");
+            ExplainBorderOnce();
         }
         catch (Exception ex)
         {
@@ -465,6 +467,19 @@ public partial class App : Application
             _card.PinRequested += Pin;
         }
         _card.Show(result, copied, status, success);
+    }
+
+    private BorderNoticeWindow? _borderNotice;
+
+    /// <summary>Windows put its yellow border around the capture because its own setting says so: say where that is, once.</summary>
+    private void ExplainBorderOnce()
+    {
+        if (!BorderAccess.Refused || Settings.BorderExplained) return;
+        Settings.BorderExplained = true;
+        Log.Info("Windows' screenshot border setting is off; telling the user once");
+        _borderNotice = new BorderNoticeWindow();
+        _borderNotice.Closed += (_, _) => _borderNotice = null;
+        _borderNotice.Show(above: _card?.AppWindow);
     }
 
     private readonly List<EditorWindow> _editors = []; // open ones
@@ -679,6 +694,7 @@ public partial class App : Application
         _colour?.Close();
         _toolbar?.Close();
         _card?.Close();
+        _borderNotice?.Close();
         foreach (var pin in _pins.ToArray()) pin.Close();
         _tray?.Dispose();
         _tray = null;

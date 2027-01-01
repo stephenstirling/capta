@@ -46,6 +46,10 @@
     <Compile Include="..\..\src\Capta\Services\CaptureText.cs" Link="App\CaptureText.cs" />
     <Compile Include="..\..\src\Capta\Services\Chord.cs" Link="App\Chord.cs" />
     <Compile Include="..\..\src\Capta\Services\CoalescingWorker.cs" Link="App\CoalescingWorker.cs" />
+    <Compile Include="..\..\src\Capta\Services\AppFolders.cs" Link="App\AppFolders.cs" />
+    <Compile Include="..\..\src\Capta\Services\SettingsStore.cs" Link="App\SettingsStore.cs" />
+    <Compile Include="..\..\src\Capta\Services\StartupEntry.cs" Link="App\StartupEntry.cs" />
+    <Compile Include="..\..\src\Capta\Services\DataMove.cs" Link="App\DataMove.cs" />
     <Compile Include="..\..\src\Capta\Services\IntegraManagement.cs" Link="App\IntegraManagement.cs" />
     <Compile Include="..\..\src\Capta\Services\Log.cs" Link="App\Log.cs" />
     <Compile Include="..\..\src\Capta\Services\OcrPlan.cs" Link="App\OcrPlan.cs" />

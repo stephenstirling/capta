@@ -13,14 +13,7 @@ public static class AboutInfo
     {
         get
         {
-            try
-            {
-                return Package.Current.SignatureKind == PackageSignatureKind.Store;
-            }
-            catch (InvalidOperationException)
-            {
-                return false; // no package identity: not installed from the Store
-            }
+            return AppFolders.IsPackaged && Package.Current.SignatureKind == PackageSignatureKind.Store;
         }
     }
 
@@ -29,15 +22,10 @@ public static class AboutInfo
     {
         get
         {
-            try
-            {
-                var v = Package.Current.Id.Version;
-                return new Version(v.Major, v.Minor, v.Build, v.Revision);
-            }
-            catch (InvalidOperationException)
-            {
+            if (!AppFolders.IsPackaged)
                 return typeof(AboutInfo).Assembly.GetName().Version ?? new Version(0, 0, 0, 0);
-            }
+            var v = Package.Current.Id.Version;
+            return new Version(v.Major, v.Minor, v.Build, v.Revision);
         }
     }
 

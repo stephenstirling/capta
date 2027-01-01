@@ -2,11 +2,11 @@ using System.Diagnostics;
 
 namespace Capta.Services;
 
-/// <summary>Tiny append-only diagnostic log at %LOCALAPPDATA%\Packages\&lt;pfn&gt;\LocalState\capta.log.</summary>
+/// <summary>Tiny append-only diagnostic log (capta.log) in <see cref="AppFolders.Data"/>.</summary>
 public static class Log
 {
     private static readonly object s_lock = new();
-    private static readonly string s_path = ResolvePath();
+    private static readonly string s_path = Path.Combine(AppFolders.Data, "capta.log");
 
     public static string FilePath => s_path;
 
@@ -32,19 +32,6 @@ public static class Log
         catch
         {
             // Logging must never take the app down.
-        }
-    }
-
-    private static string ResolvePath()
-    {
-        try
-        {
-            return Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "capta.log");
-        }
-        catch
-        {
-            // No package identity (e.g. run outside the MSIX).
-            return Path.Combine(Path.GetTempPath(), "capta.log");
         }
     }
 }

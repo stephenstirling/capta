@@ -13,6 +13,17 @@
     <ApplicationIcon>..\Stirling.Shared\Assets\Capta\Capta.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <!--
+    -p:CaptaPackaged=false builds the plain program (docs/plan-1.2.0.md): no package, with the Windows App SDK beside it.
+    Its version is here; the package's is in Package.appxmanifest. tools/Build-Program.ps1 builds it.
+  -->
+  <PropertyGroup Condition="'$(CaptaPackaged)' == 'false'">
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <Version>1.2.0</Version>
+  </PropertyGroup>
+
   <Import Project="..\Stirling.Shared\build\Stirling.Shared.AppIcons.targets" />
 
   <ItemGroup>

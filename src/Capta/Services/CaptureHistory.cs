@@ -9,7 +9,7 @@ namespace Capta.Services;
 
 /// <summary>
 /// The most recent captures, newest first (the tray flyout's "Recent"). Kept across restarts
-/// as PNGs plus a small index in LocalState\Recent; nothing leaves the device.
+/// as PNGs plus a small index in the Recent folder of <see cref="AppFolders.Data"/>; nothing leaves the device.
 /// </summary>
 public sealed class CaptureHistory
 {
@@ -25,7 +25,7 @@ public sealed class CaptureHistory
     private readonly HashSet<CaptureResult> _imageChanged = new(ReferenceEqualityComparer.Instance); // guarded by itself
     private readonly SemaphoreSlim _io = new(1, 1);
     private readonly CoalescingWorker _saver;
-    private readonly string _folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Recent");
+    private readonly string _folder = Path.Combine(AppFolders.Data, "Recent");
 
     private string IndexPath => Path.Combine(_folder, "index.json");
 

@@ -135,6 +135,11 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
 14. **American spelling in what people see** (2027-01-01): "Color", "License". The mockups and the names in the code
     keep their spelling.
 
+15. **The yellow border is explained once** (2027-01-01; not in the mockups). When Windows refuses a capture without its
+    border (its "Screenshot borders" setting is off), a card like the update card says so after the first capture, above
+    the after-capture card, with **Leave it** and **Open Windows setting** (`Views/BorderNoticeWindow`). Capta never
+    changes that setting, and never shows the card again.
+
 ## Visual rules
 
 - **Fonts:** Segoe UI Variable Text for UI; Cascadia Mono for sizes, coordinates, hex values and shortcut keys.
@@ -164,8 +169,8 @@ Amber 2 px outline with offset and a deep shadow · resize corner mark · on hov
 
 ## Behaviour the screens assume
 
-- Starts with Windows (`windows.startupTask`) and starts hidden in the tray; the toolbar appears only on request.
-- Print Screen via a `WH_KEYBOARD_LL` hook. If `HKCU\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled` is 1, show the warning card and open `ms-settings:easeofaccess-keyboard`; never write that value from the packaged app.
+- Starts with Windows (`windows.startupTask` in the package, a per-user `Run` entry in the plain program) and starts hidden in the tray; the toolbar appears only on request.
+- Print Screen via a `WH_KEYBOARD_LL` hook. If `HKCU\Control Panel\Keyboard\PrintScreenKeyForSnippingEnabled` is 1, show the warning card and open `ms-settings:easeofaccess-keyboard`; never write that value.
 - After capture, copy an SDR PNG to the clipboard automatically (on by default), then show the card.
 - HDR: capture FP16 via Windows.Graphics.Capture, scale by `AdvancedColorInfo.SdrWhiteLevelInNits`, tone-map highlights, convert to sRGB.
 - Pins are separate borderless always-on-top windows; click-through uses `WS_EX_LAYERED | WS_EX_TRANSPARENT`.
