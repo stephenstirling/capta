@@ -1,0 +1,36 @@
+name: Border test
+on:
+  push:
+    branches: [border-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, rid: win-arm64 }
+          - { os: windows-11-arm, rid: win-x64 }
+          - { os: windows-latest, rid: win-x64 }
+          - { os: windows-2022, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish tools/border-test/BorderTest.csproj -c Release -r ${{ matrix.rid }} -o out
+      - name: Run
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version | Format-List | Out-String).Trim()
+          $p = Start-Process out/BorderTest.exe -ArgumentList "$pwd\result" -PassThru
+          if (-not $p.WaitForExit(90000)) { 'Timed out'; $p.Kill() }
+          Get-Content result/result.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: border-${{ matrix.os }}-${{ matrix.rid }}
+          path: result
