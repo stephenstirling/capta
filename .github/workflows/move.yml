@@ -1,0 +1,63 @@
+# Moving from Capta 1.1.x to the plain program of 1.2.0 (docs/plan-1.2.0.md), for real: installs the released 1.1.x, uses
+# it, starts this branch's program and checks settings, shortcuts, Recent captures, the startup choice and the backup.
+name: Move from 1.1
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/Capta/**', 'tools/Test-Move.ps1', 'tools/Build-Program.ps1', '.github/workflows/move.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: move-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  program:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build the plain program
+        shell: pwsh
+        run: ./tools/Build-Program.ps1 -OutputDir "$env:RUNNER_TEMP\program"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capta-program
+          path: ${{ runner.temp }}/program
+          retention-days: 7
+
+  move:
+    needs: program
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ['On', 'Off', 'OffInWindows', 'Recording']
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: capta-program
+          path: Capta-1.2.0
+      - name: Move a real Capta 1.1.5
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $old = "$env:RUNNER_TEMP\old"
+          gh release download v1.1.5 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir $old
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Capta 1.1.5.' }
+          ./tools/Test-Move.ps1 -Case '${{ matrix.case }}' -Setup (Get-ChildItem "$old\*.exe").FullName -Program "$pwd\Capta-1.2.0" -OutputDir "$env:RUNNER_TEMP\move"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: move-${{ matrix.case }}
+          path: ${{ runner.temp }}/move

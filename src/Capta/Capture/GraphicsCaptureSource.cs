@@ -13,7 +13,6 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
     private static readonly TimeSpan FrameTimeout = TimeSpan.FromSeconds(2);
 
     private Direct3D? _d3d;
-    private bool _borderlessRequested;
 
     public Task<CapturedImage> CaptureMonitorAsync(MonitorInfo monitor) => CaptureMonitorAsync(monitor, includeCursor: false);
 
@@ -168,7 +167,7 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
 
     private async Task<(ushort[] Pixels, int Width, int Height)> GrabOnceAsync(GraphicsCaptureItem item, bool includeCursor)
     {
-        await EnsureBorderlessAccessAsync();
+        await BorderAccess.RequestAsync();
         var d3d = _d3d ??= Direct3D.Create();
         try
         {
@@ -204,20 +203,6 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
             _d3d?.Dispose();
             _d3d = null;
             throw;
-        }
-    }
-
-    private async Task EnsureBorderlessAccessAsync()
-    {
-        if (_borderlessRequested) return;
-        _borderlessRequested = true;
-        try
-        {
-            await GraphicsCaptureAccess.RequestAccessAsync(GraphicsCaptureAccessKind.Borderless);
-        }
-        catch (Exception ex)
-        {
-            Capta.Services.Log.Info($"Borderless access request failed: {ex.Message}");
         }
     }
 

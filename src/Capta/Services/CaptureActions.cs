@@ -78,7 +78,7 @@ public static partial class CaptureActions
 
     private static async Task<StorageFile> SaveTempAsync(CaptureResult capture, string folderName, ColourSpace? space = null)
     {
-        var folder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(folderName, CreationCollisionOption.OpenIfExists);
+        var folder = await AppFolders.TemporaryAsync(folderName);
         var file = await folder.CreateFileAsync(ImageExport.DefaultFileName() + ".png", CreationCollisionOption.GenerateUniqueName);
         await SaveWithMetadataAsync(capture, file, space);
         return file;
@@ -129,7 +129,7 @@ public static partial class CaptureActions
     /// <summary>Copies the HDR original as a .jxr file (pastes into HDR-aware apps, Explorer and chat).</summary>
     public static async Task CopyAsHdrAsync(CaptureResult capture)
     {
-        var folder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync("Clipboard", CreationCollisionOption.OpenIfExists);
+        var folder = await AppFolders.TemporaryAsync("Clipboard");
         var file = await folder.CreateFileAsync(ImageExport.DefaultFileName() + ".jxr", CreationCollisionOption.GenerateUniqueName);
         await SaveHdrAsync(capture.Image, file.Path);
         var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };

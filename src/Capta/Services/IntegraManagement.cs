@@ -64,6 +64,44 @@ public static class IntegraManagement
         }
     }
 
+    /// <summary>The Capta.exe that Integra installed as a plain program, or null: not by Integra, or it is still the package.</summary>
+    public static string? InstalledProgram()
+    {
+        try
+        {
+            var apps = Path.Combine(Path.GetDirectoryName(ListPath)!, "Apps", AppId);
+            return File.Exists(ListPath) && ProgramIn(File.ReadAllText(ListPath), apps) is { } path && File.Exists(path) ? path : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The "Path" of Capta's record when it is inside Integra's folder for Capta.</summary>
+    public static string? ProgramIn(string json, string appsFolder)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array) return null;
+            foreach (var record in document.RootElement.EnumerateArray())
+            {
+                if (record.ValueKind != JsonValueKind.Object
+                    || !record.TryGetProperty("Id", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() != AppId
+                    || !record.TryGetProperty("Path", out var value) || value.ValueKind != JsonValueKind.String
+                    || value.GetString() is not { Length: > 0 } text) continue;
+                var path = Path.GetFullPath(text);
+                return path.StartsWith(appsFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? path : null;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or NotSupportedException)
+        {
+            // An unreadable list says nothing.
+        }
+        return null;
+    }
+
     /// <summary>Whether Integra's installed.json (a list of records with an "Id") has a record for Capta that Integra made.</summary>
     public static bool Lists(string json)
     {
