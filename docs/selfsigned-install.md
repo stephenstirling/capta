@@ -47,6 +47,16 @@ Build section.
 
 The signed bundle and the `.cer` are in `%USERPROFILE%\.stirling-build\capta-selfsigned`, outside the repository.
 
+## Trying a change next to your installed Capta
+
+```powershell
+.\tools\selfsign\Build-Preview.ps1
+```
+
+builds the last commit as **Capta Preview** and names the file to double-click. It has its own settings and Recent
+captures and doesn't start with Windows; the installed Capta isn't touched. While both run, Print Screen goes to
+whichever started last. Exit the preview from its tray icon to give the key back, and uninstall it from the Start menu.
+
 ## Things to know
 
 - **The certificate's subject has to equal the manifest's `Publisher`** (`CN=StephenStirling`). The script reads it

@@ -32,7 +32,7 @@ public sealed class CapturedImage
 
     /// <summary>
     /// The original HDR pixels (RGBA half floats, scRGB, same size) when the source display was in
-    /// HDR, for "Copy image as HDR" and Keep HDR saves. Null for SDR captures.
+    /// HDR, for "Copy image as HDR" and JPEG XR saves. Null for SDR captures.
     /// </summary>
     public ushort[]? HdrPixels
     {

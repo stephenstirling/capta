@@ -21,13 +21,13 @@ an update itself: it only opens the release page in your browser.
 Capta keeps this data on your device only, in its own app folder
 (`%LOCALAPPDATA%\Packages\StephenStirling.Capta_*`):
 
-- **Settings**: shortcuts, theme, capture and colour options.
+- **Settings**: shortcuts, theme, capture and color options.
 - **Recent captures**: your six most recent captures, as PNG files (for recordings, a still frame),
   so the tray menu can show them after a restart. Older ones are deleted automatically.
 - **Temporary files**: PNGs written when you use Edit or Copy as file. Windows clears
   these from time to time.
 - **A diagnostic log** (`capta.log`): timings, image sizes and errors. It doesn't contain the content
-  of your captures, window titles or recognised text.
+  of your captures, window titles or recognized text.
 
 Uninstalling Capta removes all of this.
 
@@ -37,11 +37,11 @@ Uninstalling Capta removes all of this.
 - **Text recognition** (Grab text, Copy text, and the metadata below) uses Windows' built-in OCR on
   your PC. Images are never uploaded.
 - **Saved PNGs include metadata** describing the capture: the capture mode and time, the name and
-  title of the app window that was captured, the image size, and any text recognised in the image.
+  title of the app window that was captured, the image size, and any text recognized in the image.
   This lets image apps search your captures. If you share a saved PNG, this metadata
   goes with it. Images copied to the clipboard as pictures have no metadata.
 - **You can stop the text being saved.** Turn off **Settings > Capture > Save text found in captures** (in Startup & shortcuts)
-  and Capta no longer reads the text for saved files, so new PNGs carry no recognised text (the app
+  and Capta no longer reads the text for saved files, so new PNGs carry no recognized text (the app
   name, window title and size are still included). Files saved earlier keep what they have; Capta never
   edits a file after saving it.
 

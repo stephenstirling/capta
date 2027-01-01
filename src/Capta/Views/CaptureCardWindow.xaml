@@ -67,7 +67,7 @@
                                     <Ellipse x:Name="SuccessDot" Fill="{ThemeResource CaptaSuccessBrush}" />
                                     <Ellipse x:Name="NeutralDot" Fill="{ThemeResource CaptaTextFaintBrush}" Visibility="Collapsed" />
                                 </Grid>
-                                <TextBlock x:Name="StatusText" FontSize="14" FontWeight="Bold" Foreground="{ThemeResource CaptaTextBrush}" Text="Copied to clipboard" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="StatusText" FontSize="14" FontWeight="Bold" Foreground="{ThemeResource CaptaTextBrush}" Text="Copied to clipboard" MaxWidth="196" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                             </StackPanel>
                             <TextBlock x:Name="DetailText" Margin="0,3,0,0" FontSize="12" Foreground="{ThemeResource CaptaFloatingMutedBrush}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                         </StackPanel>
@@ -256,7 +256,7 @@
                                                 <Button x:Name="CopyChatRow" Style="{StaticResource MenuRow}" Click="OnCopyForChat">
                                                     <StackPanel>
                                                         <TextBlock FontWeight="SemiBold" Text="Copy for chat" />
-                                                        <TextBlock FontSize="11.5" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="Smaller · for AI chats and messaging apps" />
+                                                        <TextBlock FontSize="11.5" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="Smaller PNG · JPEG only if it won't fit" />
                                                     </StackPanel>
                                                 </Button>
                                                 <Button x:Name="CopyHdrRow" Style="{StaticResource MenuRow}" Click="OnCopyHdr">

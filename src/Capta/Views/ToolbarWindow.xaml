@@ -184,7 +184,7 @@
                     <ToolTipService.ToolTip>
                         <StackPanel MaxWidth="250">
                             <TextBlock x:Name="HdrTitle" FontWeight="Bold" Text="Display 1 is in HDR" />
-                            <TextBlock TextWrapping="Wrap" FontWeight="Normal" Text="Captures are tone-mapped to match what you see, using the Windows SDR brightness. Click for Colour &amp; HDR settings." />
+                            <TextBlock TextWrapping="Wrap" FontWeight="Normal" Text="Captures are tone-mapped to match what you see, using the Windows SDR brightness. Click for Color &amp; HDR settings." />
                         </StackPanel>
                     </ToolTipService.ToolTip>
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

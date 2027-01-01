@@ -21,8 +21,6 @@ public sealed record CaptureMetadata(
     [property: JsonPropertyName("toneMappedFromHdr")] bool ToneMappedFromHdr,
     [property: JsonPropertyName("ocrText")] string? OcrText)
 {
-    public const string PngKeyword = "Capta";
-
     /// <summary>
     /// Builds the metadata for a capture. Its text is found with on-device OCR, unless "Save text found in captures" is off
     /// (Settings.SaveTextInCaptures), in which case there is no OCR and no <c>ocrText</c> in the file.

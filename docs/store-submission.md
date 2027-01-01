@@ -89,7 +89,7 @@ the description takes up to 10,000 characters of plain text (no HTML, code or UR
 > Capta replaces the Print Screen key with a fast, precise capture tool that lives in your notification area.
 >
 > Press Print Screen and drag to capture a region. The screen freezes so menus and hover states stay put, a loupe
-> shows the exact pixel and its colour, and the capture is taken the moment you let go. Shift+Print Screen captures
+> shows the exact pixel and its color, and the capture is taken the moment you let go. Shift+Print Screen captures
 > the whole screen, Alt+Print Screen the active window, Ctrl+Print Screen records video, and Ctrl+Shift+Print Screen
 > grabs the text under a selection.
 >
@@ -103,9 +103,9 @@ the description takes up to 10,000 characters of plain text (no HTML, code or UR
 >
 > - Region, window, full-screen, active-window, freeform and scrolling capture
 > - Screen recording to MP4 with system audio and microphone, plus GIF export
-> - Frozen-screen overlay with a pixel loupe and colour picker
+> - Frozen-screen overlay with a pixel loupe and color picker
 > - HDR-aware capture with tone-mapping you can adjust, and Copy as HDR (JPEG XR)
-> - Save in sRGB or Display P3, with optional correction for your monitor's colour profile
+> - Save in sRGB or Display P3, with optional correction for your monitor's color profile
 > - Grab text: on-device text recognition, nothing uploaded
 > - Repeat the last region from a shortcut, the tray or the toolbar
 > - Capture delay of 3, 5 or 10 seconds
@@ -127,10 +127,10 @@ submitted, and this is the first Store submission (1.1.0). For later updates, pa
 5. GIF export for recordings
 6. HDR-correct tone-mapping with adjustable highlights
 7. Copy as HDR (JPEG XR) for HDR-aware apps
-8. sRGB or Display P3, with optional monitor colour correction
+8. sRGB or Display P3, with optional monitor color correction
 9. Grab text: on-device text recognition, nothing uploaded
 10. Pin captures above other windows
-11. Colour picker that pins a colour chip
+11. Color picker that pins a color chip
 12. Copy for chat: a smaller copy for AI chats and messaging apps
 13. Optional redaction of emails, phone numbers and card-like numbers, with Undo
 14. Repeat the last region from a shortcut, the tray or the toolbar
@@ -147,9 +147,9 @@ screenshot. (The page I checked doesn't state the term limits; Partner Center sh
 1. Region overlay mid-selection, with the loupe and size badge
 2. After-capture card
 3. Floating toolbar
-4. A pinned capture with its hover bar, plus a colour chip
+4. A pinned capture with its hover bar, plus a color chip
 5. Tray flyout with Recent
-6. Colour & HDR settings
+6. Color & HDR settings
 7. Startup & shortcuts (including Appearance)
 8. The card with "Personal info found"
 

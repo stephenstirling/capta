@@ -3,8 +3,8 @@ namespace Capta.Capture;
 /// <summary>What "Copy for chat" put on the clipboard.</summary>
 public readonly record struct ChatCopy(int Width, int Height, long Bytes, bool IsJpeg)
 {
-    /// <summary>"Copied for chat · 1568 × 980 · 412 KB"</summary>
-    public string Describe() => ChatImage.Describe(Width, Height, Bytes);
+    /// <summary>"Copied for chat · 1568 × 980 · 412 KB", or "Copied for chat as JPEG · …" when a PNG wouldn't fit.</summary>
+    public string Describe() => ChatImage.Describe(Width, Height, Bytes, IsJpeg);
 }
 
 /// <summary>
@@ -16,11 +16,17 @@ public static class ChatImage
     /// <summary>The longest side, in pixels. Larger captures are scaled down to it; smaller ones are left alone.</summary>
     public const int MaxEdge = 1568;
 
-    /// <summary>A PNG bigger than this (1 MB, counted as File Explorer does: 1024 × 1024) is copied as a JPEG instead.</summary>
-    public const long MaxPngBytes = 1024 * 1024;
+    /// <summary>The biggest copy to make (1 MB, counted as File Explorer does: 1024 × 1024).</summary>
+    public const long MaxBytes = 1024 * 1024;
 
-    /// <summary>JPEG quality, in percent, used when the PNG is too big.</summary>
+    /// <summary>JPEG quality, in percent, used when no PNG fits.</summary>
     public const int JpegQuality = 85;
+
+    /// <summary>
+    /// The sizes to try, in percent of <see cref="ScaledSize"/>. It stops at half: any smaller and the text in a
+    /// screenshot can't be read, so a JPEG is the better copy.
+    /// </summary>
+    private static readonly int[] s_steps = [100, 85, 70, 60, 50];
 
     /// <summary>The size to copy at: the long edge at most <paramref name="maxEdge"/>, never scaled up, aspect ratio kept.</summary>
     public static (int Width, int Height) ScaledSize(int width, int height, int maxEdge = MaxEdge)
@@ -31,19 +37,42 @@ public static class ChatImage
         return (Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
     }
 
-    /// <summary>Whether a PNG of this many bytes is too big to copy as it is.</summary>
-    public static bool UseJpeg(long pngBytes) => pngBytes > MaxPngBytes;
+    /// <summary>The sizes to try for a capture, largest first.</summary>
+    public static IReadOnlyList<(int Width, int Height)> SizesToTry(int width, int height)
+    {
+        var (w, h) = ScaledSize(width, height);
+        return s_steps.Select(percent => (Math.Max(1, (w * percent + 50) / 100), Math.Max(1, (h * percent + 50) / 100))).Distinct().ToArray();
+    }
+
+    /// <summary>
+    /// Finds the copy to make: the largest PNG that fits in <see cref="MaxBytes"/>. Only when even the smallest PNG is
+    /// too big is it a JPEG, again the largest that fits (a JPEG that never fits is copied at the smallest size).
+    /// </summary>
+    /// <param name="encode">Encodes the capture at a size, as a JPEG if the last argument is true.</param>
+    public static async Task<(ChatCopy Copy, byte[] Encoded)> FitAsync(int width, int height, Func<int, int, bool, Task<byte[]>> encode)
+    {
+        var sizes = SizesToTry(width, height);
+        foreach (var jpeg in new[] { false, true })
+            for (var i = 0; i < sizes.Count; i++)
+            {
+                var (w, h) = sizes[i];
+                var encoded = await encode(w, h, jpeg);
+                if (encoded.Length <= MaxBytes || (jpeg && i == sizes.Count - 1))
+                    return (new ChatCopy(w, h, encoded.Length, jpeg), encoded);
+            }
+        throw new InvalidOperationException("There is always a size to try.");
+    }
 
     /// <summary>Kilobytes as File Explorer shows them (1 KB = 1024 bytes), at least 1.</summary>
     public static string FormatSize(long bytes) => $"{Math.Max(1, (bytes + 512) / 1024)} KB";
 
-    public static string Describe(int width, int height, long bytes) =>
-        $"Copied for chat · {width} × {height} · {FormatSize(bytes)}";
+    public static string Describe(int width, int height, long bytes, bool isJpeg) =>
+        $"Copied for chat{(isJpeg ? " as JPEG" : "")} · {width} × {height} · {FormatSize(bytes)}";
 
     /// <summary>
-    /// Scales premultiplied BGRA pixels down by averaging the source pixels under each new pixel (a box
-    /// filter, which is what scaling down needs). Returns <paramref name="bgra"/> itself when the size
-    /// doesn't change.
+    /// Scales premultiplied BGRA pixels down by averaging the source pixels under each new pixel. A source pixel
+    /// that straddles two new ones counts towards each by how much of it they cover, so text stays even at any
+    /// size. Returns <paramref name="bgra"/> itself when the size doesn't change.
     /// </summary>
     public static byte[] Downscale(byte[] bgra, int width, int height, int newWidth, int newHeight)
     {
@@ -54,30 +83,33 @@ public static class ChatImage
         if (newWidth == width && newHeight == height) return bgra;
 
         var output = new byte[newWidth * newHeight * 4];
+        var total = (long)width * height; // the weights under one new pixel add up to this
         Parallel.For(0, newHeight, y =>
         {
-            int y0 = (int)((long)y * height / newHeight);
-            int y1 = Math.Max(y0 + 1, (int)((long)(y + 1) * height / newHeight));
+            // In units where a source row is newHeight tall, and so a new row is height tall (columns likewise).
+            long top = (long)y * height, bottom = top + height;
             for (var x = 0; x < newWidth; x++)
             {
-                int x0 = (int)((long)x * width / newWidth);
-                int x1 = Math.Max(x0 + 1, (int)((long)(x + 1) * width / newWidth));
+                long left = (long)x * width, right = left + width;
                 long b = 0, g = 0, r = 0, a = 0;
-                for (var sy = y0; sy < y1; sy++)
-                for (var sx = x0; sx < x1; sx++)
+                for (var sy = top / newHeight; sy * newHeight < bottom; sy++)
                 {
-                    var i = (sy * width + sx) * 4;
-                    b += bgra[i];
-                    g += bgra[i + 1];
-                    r += bgra[i + 2];
-                    a += bgra[i + 3];
+                    var rowWeight = Math.Min(bottom, (sy + 1) * newHeight) - Math.Max(top, sy * newHeight);
+                    for (var sx = left / newWidth; sx * newWidth < right; sx++)
+                    {
+                        var weight = rowWeight * (Math.Min(right, (sx + 1) * newWidth) - Math.Max(left, sx * newWidth));
+                        var i = (int)(sy * width + sx) * 4;
+                        b += bgra[i] * weight;
+                        g += bgra[i + 1] * weight;
+                        r += bgra[i + 2] * weight;
+                        a += bgra[i + 3] * weight;
+                    }
                 }
-                var n = (long)(y1 - y0) * (x1 - x0);
                 var o = (y * newWidth + x) * 4;
-                output[o] = (byte)((b + n / 2) / n);
-                output[o + 1] = (byte)((g + n / 2) / n);
-                output[o + 2] = (byte)((r + n / 2) / n);
-                output[o + 3] = (byte)((a + n / 2) / n);
+                output[o] = (byte)((b + total / 2) / total);
+                output[o + 1] = (byte)((g + total / 2) / total);
+                output[o + 2] = (byte)((r + total / 2) / total);
+                output[o + 3] = (byte)((a + total / 2) / total);
             }
         });
         return output;

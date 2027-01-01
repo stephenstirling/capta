@@ -207,7 +207,7 @@ public static class Settings
 
     public static HdrHandling HdrHandling
     {
-        get => (HdrHandling)Get(nameof(HdrHandling), (int)HdrHandling.ToneMap);
+        get => HdrHandlings.FromStored(Get(nameof(HdrHandling), (int)HdrHandling.ToneMap));
         set => Values[nameof(HdrHandling)] = (int)value;
     }
 

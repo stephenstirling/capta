@@ -14,11 +14,22 @@ public enum HighlightRollOff
 public enum HdrHandling
 {
     /// <summary>Tone-map to SDR; JPEG XR is still offered by Save As and the Copy menu.</summary>
-    ToneMap,
-    /// <summary>Save As defaults to JPEG XR (full range); the clipboard still gets SDR.</summary>
-    KeepHdr,
+    ToneMap = 0,
+    // 1 was Keep HDR, which made Save As start on JPEG XR. Settings still hold it, so don't reuse the number.
     /// <summary>Save As writes the SDR PNG plus a .jxr HDR original beside it.</summary>
-    SaveBoth,
+    SaveBoth = 2,
+}
+
+public static class HdrHandlings
+{
+    private const int RetiredKeepHdr = 1;
+
+    /// <summary>
+    /// The choice for a stored setting. Keep HDR became Save both: whoever chose it wanted the full brightness range
+    /// kept, and Save both still keeps it, now beside a PNG.
+    /// </summary>
+    public static HdrHandling FromStored(int value) =>
+        value is RetiredKeepHdr or (int)HdrHandling.SaveBoth ? HdrHandling.SaveBoth : HdrHandling.ToneMap;
 }
 
 /// <summary>The colour space saved files are written in (Colour &amp; HDR → Colour output).</summary>

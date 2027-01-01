@@ -83,7 +83,7 @@ public sealed class GraphicsCaptureSource : IScreenSource, IDisposable
         }
         catch (Exception ex)
         {
-            Capta.Services.Log.Info($"Display colour profile unavailable: {ex.Message}");
+            Capta.Services.Log.Info($"Display color profile unavailable: {ex.Message}");
             return null;
         }
     }

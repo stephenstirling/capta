@@ -35,6 +35,8 @@
     <Compile Include="..\..\src\Capta\Capture\DeviceLoss.cs" Link="App\DeviceLoss.cs" />
     <Compile Include="..\..\src\Capta\Capture\ColourOutput.cs" Link="App\ColourOutput.cs" />
     <Compile Include="..\..\src\Capta\Capture\IccProfile.cs" Link="App\IccProfile.cs" />
+    <Compile Include="..\..\src\Capta\Capture\ImageEncoder.cs" Link="App\ImageEncoder.cs" />
+    <Compile Include="..\..\src\Capta\Capture\SaveFormats.cs" Link="App\SaveFormats.cs" />
     <Compile Include="..\..\src\Capta\Capture\PngChunks.cs" Link="App\PngChunks.cs" />
     <Compile Include="..\..\src\Capta\Capture\Redactor.cs" Link="App\Redactor.cs" />
     <Compile Include="..\..\src\Capta\Capture\ScrollStitcher.cs" Link="App\ScrollStitcher.cs" />

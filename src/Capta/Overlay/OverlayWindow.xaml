@@ -233,7 +233,7 @@
                                             <ToggleMenuFlyoutItem x:Name="AutoRedactItem" Text="Redact personal info" Click="OnAutoRedact" />
                                             <ToggleMenuFlyoutItem x:Name="IncludeCursorItem" Text="Include cursor in screenshots" Click="OnIncludeCursor" />
                                             <MenuFlyoutSeparator />
-                                            <MenuFlyoutItem Text="Colour &amp; HDR…" Tag="ColourAndHdr" Click="OnOpenSettings" />
+                                            <MenuFlyoutItem Text="Color &amp; HDR…" Tag="ColourAndHdr" Click="OnOpenSettings" />
                                             <MenuFlyoutItem Text="Startup &amp; shortcuts…" Tag="StartupAndShortcuts" Click="OnOpenSettings" />
                                         </MenuFlyout>
                                     </Button.Flyout>
@@ -271,7 +271,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Border Style="{StaticResource KeyCap}"><TextBlock FontFamily="{StaticResource CaptaMonoFont}" Text="C" /></Border>
-                            <TextBlock Text="pick colour" />
+                            <TextBlock Text="pick color" />
                         </StackPanel>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6">
