@@ -89,6 +89,7 @@ Windows lets only an administrator remove them, so this is one optional approval
 | 1.1.2 | `F2F518985683F7047B465502C8E89B0E30011191` |
 | 1.1.3 | `DF9B43C26DE047CFE17324D55C7027458AACBAA0` |
 | 1.1.4 | `D8C935D8F8A63088FABCD0520A94E80E77331655` |
+| 1.1.5 | `630FDBAB5BBA15A0735286363B8D503E1CA97895` |
 | later 1.1.x | add from the release |
 
 ## Changes in Integra
