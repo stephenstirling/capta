@@ -55,7 +55,7 @@ Source: "{#CertPath}"; DestDir: "{tmp}"; DestName: "Capta.cer"; Flags: ignorever
 Source: "Install-Capta.ps1"; DestDir: "{tmp}"; Flags: ignoreversion
 
 [Code]
-// Runs one step of Install-Capta.ps1. 'Check' and 'Install' run as the user who started setup (the package is
+// Runs one step of Install-Capta.ps1. All but 'Trust' run as the user who started setup (the package is
 // installed for that user). 'Trust' needs an administrator, so it is started with the "runas" verb: Windows
 // asks for approval, and an already-elevated setup (a CI runner, an administrator's console) isn't asked.
 function RunStep(const Step: String; Elevated: Boolean): Integer;
@@ -76,6 +76,34 @@ begin
   Result := ResultCode;
 end;
 
+// Why Capta is still open, for the codes of Install-Capta.ps1's Close and Install steps.
+function StillOpen(const Code: Integer): String;
+begin
+  case Code of
+    4: Result := 'Capta is recording, so setup stopped. Nothing was changed, and the recording goes on.' + #13#10#13#10 +
+         'Finish the recording, then run setup again.';
+    5: Result := 'Capta''s editor has markup you haven''t kept, so setup stopped. Nothing was changed.' + #13#10#13#10 +
+         'Press Done in the editor or close it, then run setup again.';
+    6: Result := 'Capta is still running, so setup stopped. Nothing was changed.' + #13#10#13#10 +
+         'Right-click Capta''s icon in the notification area and choose Exit, then run setup again.';
+  else
+    Result := 'Setup couldn''t ask Capta to close (code ' + IntToStr(Code) + '). Nothing was changed. Details: %TEMP%\Capta-Setup.log';
+  end;
+end;
+
+// Before anything is changed, and before any administrator prompt: Capta is asked to quit, and never forced. A
+// message returned here stops setup with exit code 7, also when it runs silently (Integra).
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Result := '';
+  ExtractTemporaryFile('Install-Capta.ps1');
+  Code := RunStep('Close', False);
+  if Code <> 0 then
+    Result := StillOpen(Code);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
@@ -92,14 +120,22 @@ begin
     begin
       SuppressibleMsgBox('Capta could not be installed: the certificate could not be trusted (code ' +
         IntToStr(Code) + '). Details: %TEMP%\Capta-Setup.log', mbCriticalError, MB_OK, IDOK);
+      RunStep('Start', False);   // setup closed it
       Abort;
     end;
   end;
 
   WizardForm.StatusLabel.Caption := 'Installing Capta...';
   Code := RunStep('Install', False);
+  if Code = 6 then
+  begin
+    SuppressibleMsgBox('Capta was opened again while setup was running, so it wasn''t updated.' + #13#10#13#10 +
+      'Right-click Capta''s icon in the notification area and choose Exit, then run setup again.', mbError, MB_OK, IDOK);
+    Abort;
+  end;
   if Code <> 0 then
   begin
+    RunStep('Start', False);
     SuppressibleMsgBox('Capta could not be installed (code ' + IntToStr(Code) + '). Details: %TEMP%\Capta-Setup.log',
       mbCriticalError, MB_OK, IDOK);
     Abort;

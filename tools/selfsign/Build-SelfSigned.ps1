@@ -9,13 +9,17 @@
     docs/selfsigned-install.md.
 
     Steps: find or create the certificate (CurrentUser\My) -> build the Release x64 bundle like the release
-    workflow does -> sign it -> check the certificate is trusted -> remove the installed Capta and install this one.
+    workflow does -> sign it -> check the certificate is trusted -> ask Capta to quit and install this one over it.
 
 .PARAMETER InstallOnly
     Skip the build and install the bundle already in -OutputDir (use this after trusting the certificate).
 
 .PARAMETER SkipInstall
     Build and sign only.
+
+.PARAMETER Reinstall
+    Remove the installed Capta first, with its settings and Recent captures. Only needed to install another build
+    with the same version number.
 
 .PARAMETER OutputDir
     Where the signed bundle and the .cer go. Keep it on a local disk.
@@ -24,7 +28,8 @@
 param(
     [string]$OutputDir = (Join-Path $env:USERPROFILE '.stirling-build\capta-selfsigned'),
     [switch]$InstallOnly,
-    [switch]$SkipInstall
+    [switch]$SkipInstall,
+    [switch]$Reinstall
 )
 
 $ErrorActionPreference = 'Stop'
@@ -153,17 +158,28 @@ if (-not $trusted) {
 }
 
 # ---- 5. Install ----
-Get-Process Capta -ErrorAction SilentlyContinue | Stop-Process -Force
-$installed = Get-AppxPackage $packageName
-if ($installed) {
-    # The same identity can't be installed twice (this also replaces a Developer Mode build). Keep its settings if we can.
-    try { $installed | Remove-AppxPackage -PreserveApplicationData }
-    catch {
-        Write-Warning 'Could not keep Capta''s settings and Recent captures; removing it without them.'
-        $installed | Remove-AppxPackage
-    }
+# Asked to quit, never force-closed, as in the setup program.
+powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo 'installer\Install-Capta.ps1') -Step Close -PackageName $packageName
+switch ($LASTEXITCODE) {
+    0 { }
+    4 { throw 'Capta is recording. Finish the recording, then run this again with -InstallOnly.' }
+    5 { throw 'Capta''s editor has markup you haven''t kept. Keep or close it, then run this again with -InstallOnly.' }
+    default { throw 'Capta is still running. Exit it from its notification area icon, then run this again with -InstallOnly.' }
 }
-Add-AppxPackage -Path $bundle
+$installed = Get-AppxPackage $packageName
+if ($installed -and $installed.IsDevelopmentMode) {
+    # A build from Visual Studio can't be updated by a package. This keeps its settings and Recent captures.
+    $installed | Remove-AppxPackage -PreserveApplicationData
+}
+elseif ($installed -and $Reinstall) {
+    Write-Warning 'Removing the installed Capta with its settings and Recent captures, as -Reinstall asks.'
+    $installed | Remove-AppxPackage
+}
+try { Add-AppxPackage -Path $bundle -ForceUpdateFromAnyVersion }
+catch {
+    if ("$_" -notmatch '0x80073CFB') { throw }
+    throw 'A different build with this same version is installed, and Windows won''t replace it. Raise the version in Package.appxmanifest, or run this with -InstallOnly -Reinstall, which also deletes Capta''s settings and Recent captures.'
+}
 $package = Get-AppxPackage $packageName
 if (-not $package) { throw 'Capta is not installed after Add-AppxPackage.' }
 Write-Host "Installed $($package.PackageFullName)"

@@ -467,6 +467,8 @@ public partial class App : Application
         _card.Show(result, copied, status, success);
     }
 
+    private readonly List<EditorWindow> _editors = []; // open ones
+
     /// <summary>
     /// Opens the markup editor on a capture (the card's and a pin's Edit). Done writes the marked-up image back to the
     /// capture, so the card that reappears, recent captures and later pins show it.
@@ -482,6 +484,8 @@ public partial class App : Application
                 _history.ImageChanged(applied);
                 ShowCard(applied, copied: true, status: "Marked-up capture copied");
             };
+            _editors.Add(editor);
+            editor.Closed += (_, _) => _editors.Remove(editor);
             editor.ShowOnMonitor();
         }
         catch (Exception ex)
@@ -607,14 +611,19 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// <c>Capta.exe --quit</c> (Integra, before an update). Never ends a recording in progress: the update waits and
-    /// Integra reports Capta as still running.
+    /// <c>Capta.exe --quit</c> (Integra or the setup program, before an update). Never ends a recording in progress or
+    /// drops markup that isn't kept: Capta stays open, and they say so.
     /// </summary>
     private void QuitForUpdate()
     {
         if (_recorder is not null || _recordingBusy)
         {
-            Log.Info("Ignoring --quit: a recording is in progress");
+            Log.Info(LaunchSwitches.RefusedRecording);
+            return;
+        }
+        if (_editors.Any(e => e.HasUnkeptMarkup))
+        {
+            Log.Info(LaunchSwitches.RefusedMarkup);
             return;
         }
         Quit();

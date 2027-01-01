@@ -9,6 +9,9 @@
 - **Copy for chat stays a PNG.** A copy over 1 MB is made smaller first, and is a JPEG only if it still doesn't fit. The
   message says so when it is. Text in scaled copies is also more even.
 - **American spelling** throughout: Color & HDR, License.
+- **Setup never force-closes Capta.** It asks Capta to quit and waits. If you're recording, or have markup in the editor
+  you haven't kept, setup stops, says so and changes nothing.
+- **Updating keeps your settings and Recent captures.** Setup used to remove the old version first, which could delete them.
 
 ## 1.1.4
 

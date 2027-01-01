@@ -968,6 +968,16 @@ public sealed partial class EditorWindow : Window
         Close();
     }, "Finishing in the editor failed");
 
+    /// <summary>There are marks (or text being typed) that closing now would lose.</summary>
+    public bool HasUnkeptMarkup
+    {
+        get
+        {
+            CommitText();
+            return !_closing && !_document.State.IsEmpty;
+        }
+    }
+
     /// <summary>Closing with marks that weren't kept asks first, so a slip of the mouse doesn't lose them.</summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
