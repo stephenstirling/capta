@@ -27,10 +27,27 @@ jobs:
         run: |
           (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version | Format-List | Out-String).Trim()
           Stop-Process -Name WWAHost, WebExperienceHostApp -Force -ErrorAction SilentlyContinue   # Windows' first-run screen
-          Start-Sleep 2
-          $p = Start-Process out/BorderTest.exe -ArgumentList "$pwd\result" -PassThru
-          if (-not $p.WaitForExit(90000)) { 'Timed out'; $p.Kill() }
-          Get-Content result/result.txt
+          $key = 'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\graphicsCaptureWithoutBorder'
+          function Show-Setting {
+            foreach ($path in "HKLM:\$key", "HKCU:\$key", "HKCU:\$key\NonPackaged") { "  $path = $((Get-ItemProperty $path -ErrorAction SilentlyContinue).Value)" }
+          }
+          # As it comes, then "Let desktop apps turn off the screenshot border" on, then off.
+          foreach ($setting in 'AsItComes', 'Allow', 'Deny') {
+            if ($setting -ne 'AsItComes') {
+              foreach ($path in "HKLM:\$key", "HKCU:\$key", "HKCU:\$key\NonPackaged") {
+                $value = if ($setting -eq 'Deny' -and $path -notlike '*NonPackaged') { 'Allow' } else { $setting }
+                New-Item $path -Force | Out-Null
+                Set-ItemProperty $path Value $value
+              }
+            }
+            "=== $setting"
+            Show-Setting
+            Stop-Process -Name StartMenuExperienceHost, SearchHost -Force -ErrorAction SilentlyContinue
+            Start-Sleep 3
+            $p = Start-Process out/BorderTest.exe -ArgumentList "$pwd\result\$setting" -PassThru
+            if (-not $p.WaitForExit(90000)) { 'Timed out'; $p.Kill() }
+            Get-Content result/$setting/result.txt
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
