@@ -30,6 +30,10 @@ public static class Input {
         for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, 2, UIntPtr.Zero);
     }
     public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(40); }
+    public static void DoubleClick(int x, int y) {
+        Move(x, y);
+        for (int i = 0; i < 2; i++) { mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); }
+    }
     public static void Drag(int x1, int y1, int x2, int y2) {
         Move(x1, y1); mouse_event(2, 0, 0, 0, UIntPtr.Zero);
         for (int i = 1; i <= 10; i++) Move(x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10);
@@ -78,13 +82,13 @@ $pattern = {
     [Windows.Forms.Application]::Run($form)
 }
 
-# The biggest difference, over the three color channels, at the middle of each color in rows 1 (y 20%) and 2 (y 80%).
+# The biggest difference, over the three color channels, inside each color.
 function Get-WorstDifference([Drawing.Bitmap]$Bitmap, [int[]]$Patches, [int]$OffsetX = 0, [int]$OffsetY = 0) {
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $worst = 0
     foreach ($i in $Patches) {
         $x = [int]((($i % 8) + 0.5) * $screen.Width / 8) - $OffsetX
-        $y = [int]($(if ($i -lt 8) { 0.3 } else { 0.7 }) * $screen.Height) - $OffsetY
+        $y = [int]($(if ($i -lt 8) { 0.4 } else { 0.7 }) * $screen.Height) - $OffsetY
         $expected = [Drawing.ColorTranslator]::FromHtml('#' + $colors[$i]); $actual = $Bitmap.GetPixel($x, $y)
         $difference = ([math]::Abs($expected.R - $actual.R), [math]::Abs($expected.G - $actual.G), [math]::Abs($expected.B - $actual.B) | Measure-Object -Maximum).Maximum
         if ($difference -gt 0) { Write-Host "  color $($colors[$i]) at $x,$y is $('{0:X2}{1:X2}{2:X2}' -f $actual.R, $actual.G, $actual.B)" }
@@ -125,16 +129,16 @@ try {
     $result.CaptureColorDifference = Get-WorstDifference $bitmap (0..15)
     $bitmap.Dispose()
 
-    # Record an area: Ctrl+PrtSc, drag, Enter; Ctrl+PrtSc again stops.
+    # Record an area: Ctrl+PrtSc, drag, double-click inside; Ctrl+PrtSc again stops. (Capta ignores an Enter sent by software.)
     $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $left = [int]($screen.Width / 8) + 10; $top = [int]($screen.Height * 0.15)
+    $left = [int]($screen.Width / 8) + 10; $top = [int]($screen.Height * 0.25)   # below the overlay's toolbar
     [Input]::Press(0x11, 0x2C)
     Wait-Log 'showing overlay' 1 20
     Start-Sleep 2
     [Input]::Drag($left, $top, [int]($screen.Width * 7 / 8) - 10, [int]($screen.Height * 0.6))
     Start-Sleep 1
     Save-Screen 'overlay'
-    [Input]::Press(0x0D)
+    [Input]::DoubleClick([int]($screen.Width / 2), [int]($screen.Height * 0.45))
     Wait-Log '\] Recording \d+x\d+ to' 1 20
     Start-Sleep $RecordSeconds
     Save-Screen 'recording'
