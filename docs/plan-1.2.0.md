@@ -32,7 +32,7 @@ People who download the zip themselves may see SmartScreen's "unrecognized app" 
 | Microphone | Capta's own switch in Windows' privacy settings | Windows' shared switch, "Let desktop apps access your microphone" |
 | Version, Store check | Read from the package | Read from the program; "Store build" means it has a package signed by the Store |
 | Start menu, uninstall | Made by Windows | Integra's shortcut and Uninstall. `Capta.exe --uninstall-cleanup` removes the `Run` entry, as in Porta. |
-| Download size | About 34 MB | Larger: the Windows App SDK travels inside. Porta's zip is the guide; measure it. |
+| Download size | About 34 MB | Larger: the Windows App SDK travels inside. Porta's zip is about 117 MB; Capta is trimmed, so measure it. |
 
 **ARM64.** No change for users at first: today's setup is x64 only, and Integra accepts only x64 descriptions. The x64
 program runs on ARM64 PCs under Windows' emulation, but capture and recording there have never been tested. A native ARM64 zip
