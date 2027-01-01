@@ -45,7 +45,7 @@ $log = "$state\capta.log"
 function Wait-Log([string]$Pattern, [int]$Count, [int]$Seconds) {
     $until = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $until) {
-        if (@(Select-String $Pattern $log -ErrorAction SilentlyContinue).Count -ge $Count) { return }
+        if ((Test-Path $log) -and @(Select-String $Pattern $log).Count -ge $Count) { return }
         Start-Sleep -Milliseconds 200
     }
     Get-Content $log | Write-Host
