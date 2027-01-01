@@ -28,7 +28,7 @@ People who download the zip themselves may see SmartScreen's "unrecognized app" 
 | Settings | Package settings store | `%LocalAppData%\Capta\settings.json`, written to a temporary file first. `Settings.cs` is the only class that changes; defaults stay the same. |
 | Recent captures | `LocalState\Recent` in the package's folder | `%LocalAppData%\Capta\Recent`, same files and index |
 | Log, temporary files | Package folders | `%LocalAppData%\Capta` and the temporary folder |
-| Borderless capture | Two capabilities in the package's manifest | No manifest, so nothing to declare. Windows may then draw its yellow border. **Test this first;** see Risks. |
+| Borderless capture | Two capabilities in the package's manifest | No manifest, so nothing to declare. Windows' "Let desktop apps turn off the screenshot border" setting decides; see Risks. |
 | Microphone | Capta's own switch in Windows' privacy settings | Windows' shared switch, "Let desktop apps access your microphone" |
 | Version, Store check | Read from the package | Read from the program; "Store build" means it has a package signed by the Store |
 | Start menu, uninstall | Made by Windows | Integra's shortcut and Uninstall. `Capta.exe --uninstall-cleanup` removes the `Run` entry, as in Porta. |
@@ -99,9 +99,11 @@ Windows lets only an administrator remove them, so this is one optional approval
 
 ## Risks, in the order to test them
 
-1. **Yellow capture border.** Microsoft documents borderless capture only for apps that declare the capability in a package
-   manifest. Try an unpackaged build on Windows 11 22H2 and the current version first. If the border shows, decide before building
-   anything else. One way out, a small identity-only package, would bring back the trusted certificate, so it isn't an answer.
+1. **Yellow capture border: tested, not a blocker.** A program without a package (branch `border-test`) turned the border off
+   for the screen and for a window on Windows 11 25H2 (x64 and ARM64 builds). Windows' own setting decides, not the package:
+   Settings > Privacy & security > Screenshot borders, "Let desktop apps turn off the screenshot border". Windows Server 2022 and
+   2025 have it off; the border stayed there until it was turned on. Capta should ask for borderless capture as it does now, and when
+   Windows refuses, say where the setting is. Not tested: Windows 11 22H2 to 24H2.
 2. **The move.** Test 1.1.0 and the last 1.1.x, with startup on, off, and off in Windows; full, empty and damaged history; a
    recording in progress; power loss between each step.
 3. **Going back** from 1.2.0 to 1.1.x.
@@ -109,6 +111,6 @@ Windows lets only an administrator remove them, so this is one optional approval
 
 ## Order of work
 
-1. The border test. 2. Settings, startup and paths behind interfaces, still shipped as the package. 3. The release workflow,
+1. The border test (done). 2. Settings, startup and paths behind interfaces, still shipped as the package. 3. The release workflow,
 with the certificate made by the owner. 4. The move, with tests. 5. The certificate removal. 6. Integra's catalog. 7. A
 pre-release, tried on one PC, before 1.2.0.
