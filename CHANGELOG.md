@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.5
 
 - **Save As always starts on PNG,** whatever the HDR setting and whatever you picked last time. JPEG XR is the second
   choice for captures of an HDR screen.
