@@ -30,6 +30,9 @@ if ($LASTEXITCODE -ne 0) { throw 'git archive failed.' }
 Expand-Archive $archive $source -Force
 Remove-Item $archive
 
+# The commit count as the fourth number: Windows won't replace a package by a different one of the same version, so
+# this lets a newer preview install over an older one. Capta itself shows only the first three numbers.
+$build = [int](git -C $repo rev-list --count HEAD)
 # Its own identity and name, so Windows treats it as another app, and no start at sign-in.
 $manifest = Join-Path $source 'src\Capta\Package.appxmanifest'
 $text = [IO.File]::ReadAllText($manifest)
@@ -47,12 +50,14 @@ $code = [IO.File]::ReadAllText($startup)
 $ask = 'if (task.State == StartupTaskState.Disabled)'
 if (-not $code.Contains($ask)) { throw 'StartupTaskService.cs no longer asks for start at sign-in the same way.' }
 [IO.File]::WriteAllText($startup, $code.Replace($ask, 'if (false)'))
+$text = [regex]::Replace($text, '(?s)(<Identity\b.*?\bVersion="\d+\.\d+\.\d+)\.\d+"', "`${1}.$build`"", 1)
+if ($text -notmatch "\.$build`"") { throw 'Could not set the preview''s version.' }
 [IO.File]::WriteAllText($manifest, $text)
 
 & (Join-Path $source 'tools\selfsign\Build-SelfSigned.ps1') -SkipInstall -OutputDir $signed
 
 [xml]$xml = $text
-$version = ([version]$xml.Package.Identity.Version).ToString(3)
+$version = [version]$xml.Package.Identity.Version
 $bundle = Get-ChildItem $signed -Filter *.msixbundle | Select-Object -First 1
 $preview = Join-Path $OutputDir "Capta-Preview-$version.msixbundle"
 Move-Item $bundle.FullName $preview -Force

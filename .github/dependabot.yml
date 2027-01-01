@@ -1,0 +1,34 @@
+# Suggests library updates once a month, all in one pull request. It only suggests: nothing merges until the owner
+# merges it (auto-merge is off for this repository, and no workflow merges Dependabot's pull requests). compare.yml
+# then measures the update against the latest release.
+# Major versions are left out: those are deliberate moves, made by hand.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/src/Capta"
+      - "/src/Stirling.Shared"
+      - "/tests/Capta.Tests"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      libraries:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

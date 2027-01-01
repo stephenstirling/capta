@@ -12,6 +12,7 @@
 - **Setup never force-closes Capta.** It asks Capta to quit and waits. If you're recording, or have markup in the editor
   you haven't kept, setup stops, says so and changes nothing.
 - **Updating keeps your settings and Recent captures.** Setup used to remove the old version first, which could delete them.
+- **Newer libraries:** Windows App SDK 2.7.2 and the current Windows SDK build tools.
 
 ## 1.1.4
 

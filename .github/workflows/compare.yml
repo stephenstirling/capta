@@ -1,0 +1,95 @@
+# Compares this branch's Capta with a released one on a runner: both take the same captures and recording of known colors
+# (tools/Measure-Capta.ps1). Runs when a library version changes, so a library update shows what it does to captures,
+# recordings and memory. A runner has no HDR screen: HDR color is covered by the unit tests, and by eye on an HDR PC.
+name: Compare with a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Release tag to compare with (empty for the latest)
+  pull_request:
+    paths: ['Directory.Packages.props', 'tools/Measure-Capta.ps1', '.github/workflows/compare.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'   # setup doesn't start Capta
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: microsoft/setup-msbuild@v3
+
+      - name: Build and sign this branch
+        shell: pwsh
+        run: ./tools/selfsign/Build-SelfSigned.ps1 -SkipInstall
+
+      - name: Get the release and ffmpeg
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          $tag = @($env:BASELINE | Where-Object { $_ })
+          gh release download @tag --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\baseline"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the release.' }
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) { choco install ffmpeg --no-progress -y }
+
+      # Three fresh starts of each, in turn, so a slow moment on the runner doesn't count against one of them.
+      - name: Measure both
+        shell: powershell
+        run: |
+          Set-ItemProperty 'HKCU:\Control Panel\Keyboard' PrintScreenKeyForSnippingEnabled 0 -Type DWord
+          $out = "$env:RUNNER_TEMP\compare"
+          foreach ($round in 1..3) {
+            foreach ($which in 'release', 'branch') {
+              Get-AppxPackage StephenStirling.Capta | Remove-AppxPackage
+              if ($which -eq 'release') {
+                $setup = Start-Process (Get-ChildItem "$env:RUNNER_TEMP\baseline\*.exe").FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+                if ($setup.ExitCode -ne 0) { throw "The release's setup failed ($($setup.ExitCode))." }
+              }
+              else {
+                $dir = "$env:USERPROFILE\.stirling-build\capta-selfsigned"
+                Import-Certificate "$dir\Capta-selfsigned.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+                Add-AppxPackage (Get-ChildItem "$dir\*.msixbundle").FullName
+              }
+              ./tools/Measure-Capta.ps1 -Label "$which-$round" -OutputDir $out
+              # Closed by its own switch, like an update would.
+              ./installer/Install-Capta.ps1 -Step Close
+              if ($LASTEXITCODE -ne 0) { throw "Capta did not quit ($LASTEXITCODE)." }
+            }
+          }
+
+      - name: Compare
+        if: always()
+        shell: pwsh
+        run: |
+          $all = Get-ChildItem "$env:RUNNER_TEMP\compare\*.json" | ForEach-Object { Get-Content $_ -Raw | ConvertFrom-Json }
+          $names = $all[0].PSObject.Properties.Name | Where-Object { $_ -ne 'Label' }
+          $table = @("| | $($all.Label -join ' | ') |", "|---|$('---|' * $all.Count)")
+          $table += foreach ($name in $names) { "| $name | $(($all | ForEach-Object { $_.$name }) -join ' | ') |" }
+          $table | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          if ($all.Count -ne 6) { throw 'A measurement is missing.' }
+          $branch = $all | Where-Object Label -like 'branch*'; $release = $all | Where-Object Label -like 'release*'
+          if ($branch | Where-Object { $_.CaptureColorDifference -ne 0 }) { throw 'A capture has wrong colors.' }
+          function Mean($rows, $name) { ($rows | Measure-Object $name -Average).Average }
+          foreach ($name in 'StartMB', 'AfterCapturesMB', 'RecordingMB', 'EndMB') {
+            $ratio = (Mean $branch $name) / (Mean $release $name)
+            '{0}: {1:P1} of the release' -f $name, $ratio
+            if ($ratio -gt 1.15) { throw "$name grew by more than 15%." }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: compare
+          path: ${{ runner.temp }}/compare
