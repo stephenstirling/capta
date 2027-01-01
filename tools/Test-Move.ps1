@@ -75,7 +75,7 @@ function Save-Screen([string]$Name) {
 }
 function Get-OldValues {
     [void][Windows.Management.Core.ApplicationDataManager, Windows.Management.Core, ContentType = WindowsRuntime]
-    [Windows.Management.Core.ApplicationDataManager]::CreateForPackageFamily($family).LocalSettings.Values
+    , [Windows.Management.Core.ApplicationDataManager]::CreateForPackageFamily($family).LocalSettings.Values   # the collection, not its items
 }
 function Get-Hashes([string]$Folder) {
     Get-ChildItem $Folder -File | Where-Object Extension -ne '.tmp' | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }
@@ -122,6 +122,7 @@ try {
         Assert (-not (Get-StartupEntry)) 'no startup entry was added'
         [Input]::Press(0x11, 0x2C)
         Wait-For { Test-Log "$state\capta.log" '\] Recorded \d+x\d+' } 'the recording finishes normally'
+        Wait-For { (Get-ChildItem "$state\Recent\*.png").Count -eq 3 } 'it is in Recent captures'   # until then it still counts as recording
         # And now it may move.
         Start-Process $exe
         Wait-For { Test-Log "$new\capta.log" 'The old Capta was removed' } 'the next start moves' 60
@@ -138,11 +139,10 @@ try {
         'Shortcut.FullScreen' = 'CS:124'; 'Shortcut.GrabText' = 'C:125'; 'FirstRunDone' = $true; 'CheckForUpdates' = $false
     }
     $values = Get-OldValues
-    # PowerShell shows this collection as a fixed list; its dictionary side can be written.
     $item = [Collections.Generic.IDictionary[string, object]].GetProperty('Item')
     foreach ($key in $wanted.Keys) { $item.SetValue($values, $wanted[$key], [object[]]@($key)) }
     $expected = @{}
-    foreach ($pair in Get-OldValues) { $expected[$pair.Key] = $pair.Value }
+    foreach ($pair in $values) { $expected[$pair.Key] = $pair.Value }
     Write-Host "The old Capta has $($expected.Count) settings"
     Assert ($expected.Count -gt $wanted.Count) 'the old Capta wrote settings of its own too'
     $hashes = @(Get-Hashes "$state\Recent")
