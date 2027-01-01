@@ -41,8 +41,8 @@ Build section.
    .\tools\selfsign\Build-SelfSigned.ps1 -InstallOnly
    ```
 
-   It removes the Capta that's installed (keeping its settings and Recent captures when Windows allows), installs the
-   signed one and starts it. Next time, step 1 alone is enough: the certificate is already trusted, so it builds,
+   It asks the running Capta to quit (and stops if you're recording or have markup you haven't kept), installs the signed
+   one over it, keeping its settings and Recent captures, and starts it. Next time, step 1 alone is enough: the certificate is already trusted, so it builds,
    signs and installs.
 
 The signed bundle and the `.cer` are in `%USERPROFILE%\.stirling-build\capta-selfsigned`, outside the repository.
@@ -64,8 +64,8 @@ whichever started last. Exit the preview from its tray icon to give the key back
   it makes a new certificate and you trust that one instead.
 - **This package and a Developer Mode build can't be installed together.** They share one identity. The script
   removes whichever is installed. Pressing F5 in Visual Studio later replaces this package the same way.
-- **Windows updates it only if the version number goes up.** The script removes and reinstalls instead, so
-  re-running it with the same version works.
+- **Windows won't replace a build with a different one of the same version.** Raise the version, or run the script with
+  `-InstallOnly -Reinstall`, which removes the installed one first, **with its settings and Recent captures**.
 - **Capta's update check will still say "You have the latest version"** until a real release is published. It only
   reads GitHub Releases.
 - The certificate lasts 5 years. After that the script makes a new one and you trust it again.
