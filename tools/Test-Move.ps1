@@ -80,6 +80,7 @@ function Get-OldValues {
 function Get-Hashes([string]$Folder) {
     Get-ChildItem $Folder -File | Where-Object Extension -ne '.tmp' | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }
 }
+function Get-StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Capta }   # a runner may have no Run key at all
 function Start-Old { Start-Process "shell:AppsFolder\$family!App" }
 function Stop-New { Start-Process $exe '--quit' -Wait; Wait-For { -not (Get-Process Capta -ErrorAction SilentlyContinue) } 'the new Capta quits with --quit' }
 
@@ -118,7 +119,7 @@ try {
         Stop-Process -Id $mover.Id   # its message is waiting for OK
         Assert ((Get-Process Capta).Id -eq $old) 'the old Capta is still running'
         Assert (-not (Test-Path "$new\settings.json")) 'nothing was moved'
-        Assert (-not (Get-ItemProperty $runKey).Capta) 'no startup entry was added'
+        Assert (-not (Get-StartupEntry)) 'no startup entry was added'
         [Input]::Press(0x11, 0x2C)
         Wait-For { Test-Log "$state\capta.log" '\] Recorded \d+x\d+' } 'the recording finishes normally'
         # And now it may move.
@@ -137,7 +138,9 @@ try {
         'Shortcut.FullScreen' = 'CS:124'; 'Shortcut.GrabText' = 'C:125'; 'FirstRunDone' = $true; 'CheckForUpdates' = $false
     }
     $values = Get-OldValues
-    foreach ($key in $wanted.Keys) { [void]$values.Remove($key); $values.Add($key, $wanted[$key]) }
+    # PowerShell shows this collection as a fixed list; its dictionary side can be written.
+    $item = [Collections.Generic.IDictionary[string, object]].GetProperty('Item')
+    foreach ($key in $wanted.Keys) { $item.SetValue($values, $wanted[$key], [object[]]@($key)) }
     $expected = @{}
     foreach ($pair in Get-OldValues) { $expected[$pair.Key] = $pair.Value }
     Write-Host "The old Capta has $($expected.Count) settings"
@@ -168,7 +171,7 @@ try {
         $files = @(Get-Hashes "$place\Recent")
         Assert (-not (Compare-Object $hashes $files)) "all $($hashes.Count) history files are identical in $place\Recent"
     }
-    $entry = (Get-ItemProperty $runKey).Capta
+    $entry = (Get-StartupEntry)
     if ($Case -eq 'On') { Assert ($entry -eq "`"$exe`" --startup") 'it still starts with Windows' }
     else { Assert (-not $entry) 'it still does not start with Windows' }
 
@@ -208,7 +211,7 @@ try {
 
     Stop-New
     Start-Process $exe '--uninstall-cleanup' -Wait
-    Assert (-not (Get-ItemProperty $runKey).Capta) 'uninstalling removes the startup entry'
+    Assert (-not (Get-StartupEntry)) 'uninstalling removes the startup entry'
 }
 catch {
     Save-Screen 'failed'
