@@ -162,6 +162,36 @@ jobs:
           Copy-Item "$dir\Capta-selfsigned.cer" dist\
           Get-ChildItem dist | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
 
+      # The real 1.1.4, running, updated by this setup: it must quit by itself and keep its data.
+      - name: Update a running Capta 1.1.4 (informational)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          CI: 'true'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          gh release download v1.1.4 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
+          Start-Process (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -ArgumentList $quiet -Wait
+          $old = Get-AppxPackage StephenStirling.Capta
+          "Before: $($old.PackageFullName)"
+          Start-Process "shell:AppsFolder\$($old.PackageFamilyName)!App"
+          Start-Sleep 15
+          $capta = Get-Process Capta
+          $state = "$env:LOCALAPPDATA\Packages\$($old.PackageFamilyName)\LocalState"
+          Set-Content "$state\kept.txt" 'kept'
+          $setup = Get-ChildItem dist -Filter Capta-Setup-*.exe | Select-Object -First 1
+          $process = Start-Process $setup.FullName -ArgumentList $quiet -Wait -PassThru
+          "Setup exit code: $($process.ExitCode)"
+          Get-Content "$env:TEMP\Capta-Setup.log" -ErrorAction SilentlyContinue
+          Get-Content "$state\capta.log"
+          $new = Get-AppxPackage StephenStirling.Capta
+          "After: $($new.PackageFullName)"
+          if ($process.ExitCode -ne 0) { throw 'Setup failed.' }
+          if (-not $capta.HasExited) { throw 'The old Capta is still running.' }
+          if ([version]$new.Version -le [version]$old.Version) { throw 'Capta was not updated.' }
+          if (-not (Test-Path "$state\kept.txt")) { throw 'The update deleted Capta''s data.' }
+
       # A runner is an elevated session, so this exercises the whole setup. It's informational: a runner
       # isn't a desktop, so a failure here doesn't fail the run.
       - name: Try the setup program (informational)

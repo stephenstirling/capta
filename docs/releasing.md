@@ -37,6 +37,9 @@ the draft release (a manual run of the workflow keeps it as the `capta-setup` ar
   (Windows asks for administrator approval, for that step only), then installs the bundle as the user who ran it
   (`installer/Install-Capta.ps1`). It doesn't install files of its own, so there's no uninstaller of its own: Capta
   is removed from Installed apps like any package.
+- **When Capta is running.** Setup first runs `Capta.exe --quit` and waits up to 20 seconds. It never force-closes
+  Capta: while a recording runs, or the editor has markup that isn't kept, it says so and stops with exit code 7
+  before changing anything. It then installs over the old version, which keeps the settings and Recent captures.
 - **Which certificate.** With the repository secrets `CAPTA_SIGNING_PFX` and `CAPTA_SIGNING_PFX_PASSWORD` set, every
   release is signed with that one certificate. A PC that trusted it once is never asked again, so setup runs without
   an approval prompt, which is what lets Integra update Capta quietly. Without the secrets the job makes a

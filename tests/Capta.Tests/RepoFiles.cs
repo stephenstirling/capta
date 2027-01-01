@@ -8,7 +8,9 @@ internal static class RepoFiles
     private static string Root([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    public static string Read(string relative) => File.ReadAllText(Path.Combine(Root(), relative)).Replace("\r\n", "\n");
+    public static string PathTo(string relative) => Path.GetFullPath(Path.Combine(Root(), relative));
+
+    public static string Read(string relative) => File.ReadAllText(PathTo(relative)).Replace("\r\n", "\n");
 
     /// <summary>The app's own files with this extension (no build output), as path and text.</summary>
     public static IEnumerable<(string Path, string Text)> AppSources(string extension) =>
