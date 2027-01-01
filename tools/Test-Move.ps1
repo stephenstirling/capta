@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This installs and removes Capta and takes over the screen. It only runs on a GitHub runner.' }
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
-Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.Runtime.WindowsRuntime, UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -79,6 +79,16 @@ function Get-OldValues {
 }
 function Get-Hashes([string]$Folder) {
     Get-ChildItem $Folder -File | Where-Object Extension -ne '.tmp' | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }
+}
+# A button in any window, as a screen reader finds it. Capta's cards are left out of screenshots, so a picture can't show them.
+function Find-Button([string]$Name) {
+    $condition = New-Object Windows.Automation.AndCondition(
+        (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
+        (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
+    foreach ($id in (Get-Process Capta).Id) {
+        $windows = [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $id)))
+        foreach ($window in $windows) { $found = $window.FindFirst('Descendants', $condition); if ($found) { return $found } }
+    }
 }
 function Get-StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Capta }   # a runner may have no Run key at all
 function Start-Old { Start-Process "shell:AppsFolder\$family!App" }
@@ -181,11 +191,22 @@ try {
     Wait-For { Test-Log "$new\capta.log" '\] Captured \d+x\d+' } 'the new Capta takes a capture with the moved shortcut'
     Wait-For { (Get-Content "$new\move.json" -Raw | ConvertFrom-Json).TookCapture } 'the capture is noted'
     Start-Sleep 2
-    Save-Screen 'border-card'
     $border = (Select-String 'Capturing without a border: (\w+)' "$new\capta.log").Matches[0].Groups[1].Value
     $told = @(Select-String 'telling the user once' "$new\capta.log").Count
     Write-Host "Border: $border, told $told time(s)"
     Assert ($told -eq [int]($border -like 'Denied*')) 'people are told only when Windows refuses'
+    if ($told) {
+        $button = Find-Button 'Open Windows setting'
+        Assert $button 'the border card is on screen, with its button'
+        Save-Screen 'border-card'
+        Write-Host "Button: $($button.Current.BoundingRectangle); capture card's Edit: $((Find-Button 'Edit').Current.BoundingRectangle)"
+        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Wait-For { Get-Process SystemSettings -ErrorAction SilentlyContinue } 'its button opens Windows Settings'
+        Start-Sleep 4
+        Save-Screen 'windows-setting'
+        Assert (-not (Find-Button 'Open Windows setting')) 'the card closes'
+        Get-Process SystemSettings | Stop-Process
+    }
 
     # A second start: everything stays, the backup too, and the card doesn't come back.
     Stop-New

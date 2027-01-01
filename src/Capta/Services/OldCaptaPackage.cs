@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Windows.ApplicationModel;
+using Windows.Foundation;
 using Windows.Management.Core;
 using Windows.Management.Deployment;
 
@@ -14,6 +15,7 @@ public sealed partial class OldCaptaPackage : IOldCapta
     public const string FamilyName = "StephenStirling.Capta_pj0sf924kbv0r";
 
     private static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan RemoveTimeout = TimeSpan.FromSeconds(60);
 
     private readonly Package _package;
     private readonly string _localState = Path.Combine(
@@ -66,10 +68,20 @@ public sealed partial class OldCaptaPackage : IOldCapta
         return CloseResult.Closed;
     }
 
+    /// <summary>
+    /// Waits for the package to be gone, not for the operation to complete: for a plain program Windows can remove the
+    /// package in two seconds and still never report that it has finished (seen on Windows Server 2025).
+    /// </summary>
     public void Remove()
     {
-        var result = new PackageManager().RemovePackageAsync(_package.Id.FullName).AsTask().GetAwaiter().GetResult();
-        if (result.ExtendedErrorCode is { } error) throw new IOException($"Windows didn't remove the old Capta: {result.ErrorText}", error);
+        var removal = new PackageManager().RemovePackageAsync(_package.Id.FullName);
+        var waited = Stopwatch.StartNew();
+        while (Find() is not null)
+        {
+            if (removal.Status == AsyncStatus.Error) throw new IOException("Windows didn't remove the old Capta.", removal.ErrorCode);
+            if (waited.Elapsed > RemoveTimeout) throw new IOException($"Windows hasn't removed the old Capta after {RemoveTimeout.TotalSeconds} seconds.");
+            Thread.Sleep(200);
+        }
     }
 
     private bool IsRunning()
