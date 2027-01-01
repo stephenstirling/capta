@@ -23,13 +23,16 @@ using System.Runtime.InteropServices;
 public static class Input {
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     public static void Press(params byte[] keys) {
         foreach (var k in keys) keybd_event(k, 0, 0, UIntPtr.Zero);
         System.Threading.Thread.Sleep(50);
         for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, 2, UIntPtr.Zero);
     }
-    public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(40); }
+    public static void Move(int x, int y) {   // real movement: SetCursorPos alone isn't input that XAML sees
+        mouse_event(0x8001, (x * 65536 + 32768) / GetSystemMetrics(0), (y * 65536 + 32768) / GetSystemMetrics(1), 0, UIntPtr.Zero);
+        System.Threading.Thread.Sleep(40);
+    }
     public static void DoubleClick(int x, int y) {
         Move(x, y);
         for (int i = 0; i < 2; i++) { mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(60); }
