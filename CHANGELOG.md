@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Save As always starts on PNG,** whatever the HDR setting and whatever you picked last time. JPEG XR is the second
+  choice for captures of an HDR screen.
+- **Keep HDR is now part of Save both.** If you used Keep HDR, Capta switches you to Save both: saving writes a PNG plus
+  the HDR original beside it. An HDR original that's already there is never replaced.
+- **Copy for chat stays a PNG.** A copy over 1 MB is made smaller first, and is a JPEG only if it still doesn't fit. The
+  message says so when it is. Text in scaled copies is also more even.
+- **American spelling** throughout: Color & HDR, License.
+
 ## 1.1.4
 
 - **Copying no longer fails when another app is using the clipboard.** Capta waits up to half a second for apps

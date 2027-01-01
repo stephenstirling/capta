@@ -26,14 +26,74 @@ public class ChatImageTests
     public void TheLimitCanBeChanged() =>
         Assert.Equal((1000, 500), ChatImage.ScaledSize(2000, 1000, maxEdge: 1000));
 
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(412 * 1024, false)]
-    [InlineData(1024 * 1024, false)]     // 1 MB exactly still goes as a PNG
-    [InlineData(1024 * 1024 + 1, true)]  // over 1 MB: JPEG
-    [InlineData(5 * 1024 * 1024, true)]
-    public void AJpegReplacesAPngOverOneMegabyte(long pngBytes, bool expectedJpeg) =>
-        Assert.Equal(expectedJpeg, ChatImage.UseJpeg(pngBytes));
+    /// <summary>Runs the fit with made-up sizes: PNG and JPEG bytes per pixel. Also returns what was tried, in order.</summary>
+    private static async Task<(ChatCopy Copy, List<(int Width, int Height, bool Jpeg)> Tried)> Fit(int width, int height, double png, double jpeg)
+    {
+        var tried = new List<(int, int, bool)>();
+        var (copy, encoded) = await ChatImage.FitAsync(width, height, (w, h, asJpeg) =>
+        {
+            tried.Add((w, h, asJpeg));
+            return Task.FromResult(new byte[(int)(w * h * (asJpeg ? jpeg : png))]);
+        });
+        Assert.Equal(encoded.Length, copy.Bytes);
+        return (copy, tried);
+    }
+
+    [Fact]
+    public async Task APngThatFitsIsCopiedAtFullChatSize()
+    {
+        var (copy, tried) = await Fit(3840, 2160, png: 0.3, jpeg: 0.1);
+        Assert.Equal((1568, 882, false), (copy.Width, copy.Height, copy.IsJpeg));
+        Assert.Single(tried);
+    }
+
+    [Fact]
+    public async Task APngOfExactlyOneMegabyteFits()
+    {
+        var (copy, _) = await Fit(1024, 1024, png: 1, jpeg: 0.1);
+        Assert.Equal((1024, 1024, false), (copy.Width, copy.Height, copy.IsJpeg));
+    }
+
+    [Fact]
+    public async Task APngThatIsTooBigIsMadeSmallerAndStaysAPng()
+    {
+        // 1.5 bytes a pixel: 2 MB at 1568 × 882 and 1.4 MB at 85%, but under 1 MB at 70%.
+        var (copy, tried) = await Fit(3840, 2160, png: 1.5, jpeg: 0.1);
+        Assert.Equal((1098, 617, false), (copy.Width, copy.Height, copy.IsJpeg));
+        Assert.DoesNotContain(tried, t => t.Jpeg);
+        Assert.InRange(copy.Bytes, 1, ChatImage.MaxBytes);
+    }
+
+    [Fact]
+    public async Task AJpegIsUsedOnlyAfterEveryPngSizeIsTooBig()
+    {
+        var (copy, tried) = await Fit(3000, 3000, png: 3, jpeg: 0.3);
+        Assert.Equal((1568, 1568, true), (copy.Width, copy.Height, copy.IsJpeg));
+        Assert.Equal(ChatImage.SizesToTry(3000, 3000).Select(s => (s.Width, s.Height, false)).Append((1568, 1568, true)), tried);
+    }
+
+    [Fact]
+    public async Task AJpegIsMadeSmallerTooIfItNeedsToBe()
+    {
+        var (copy, _) = await Fit(3000, 3000, png: 3, jpeg: 0.5);
+        Assert.True(copy.IsJpeg);
+        Assert.Equal(1333, copy.Width);
+        Assert.InRange(copy.Bytes, 1, ChatImage.MaxBytes);
+    }
+
+    [Fact]
+    public async Task SomethingIsCopiedEvenWhenNothingFits()
+    {
+        var (copy, _) = await Fit(3000, 3000, png: 4, jpeg: 4);
+        Assert.Equal((784, 784, true), (copy.Width, copy.Height, copy.IsJpeg));
+    }
+
+    [Fact]
+    public void SizesGoDownToHalfAndKeepAtLeastOnePixel()
+    {
+        Assert.Equal([(1000, 500), (850, 425), (700, 350), (600, 300), (500, 250)], ChatImage.SizesToTry(1000, 500));
+        Assert.Equal([(1, 1)], ChatImage.SizesToTry(1, 1));
+    }
 
     [Fact]
     public void QualityIs85() => Assert.Equal(85, ChatImage.JpegQuality);
@@ -50,6 +110,18 @@ public class ChatImageTests
     [Fact]
     public void TheToastReadsLikeTheDesign() =>
         Assert.Equal("Copied for chat · 1568 × 980 · 412 KB", new ChatCopy(1568, 980, 412 * 1024, IsJpeg: false).Describe());
+
+    [Fact]
+    public void TheMessageSaysWhenItIsAJpeg() =>
+        Assert.Equal("Copied for chat as JPEG · 1568 × 1568 · 812 KB", new ChatCopy(1568, 1568, 812 * 1024, IsJpeg: true).Describe());
+
+    [Fact]
+    public void DownscaleSharesAPixelThatStraddlesTwo()
+    {
+        // 3 pixels to 2: the middle one counts half towards each side.
+        var scaled = ChatImage.Downscale([0, 0, 0, 255, 120, 120, 120, 255, 240, 240, 240, 255], 3, 1, 2, 1);
+        Assert.Equal(new byte[] { 40, 40, 40, 255, 200, 200, 200, 255 }, scaled);
+    }
 
     [Fact]
     public void DownscaleAveragesEachBlock()

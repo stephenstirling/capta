@@ -11,7 +11,7 @@ Capta needs Windows 11 22H2 or later.
   link to it, and `winget install` will find it, as soon as it is.
 - **Setup program from GitHub (self-signed):** download `Capta-Setup-<version>-x64.exe` from the
   [Releases](https://github.com/stephenstirling/capta/releases) page and run it. Windows will warn that it comes
-  from an unrecognised publisher (SmartScreen: **More info**, then **Run anyway**), because it isn't signed by a
+  from an unrecognized publisher (SmartScreen: **More info**, then **Run anyway**), because it isn't signed by a
   certificate Windows already trusts. Setup adds that release's one-time certificate to your PC's Trusted People
   store (it asks for administrator approval) and installs Capta for your account. The certificate is made by the
   build and its private key is discarded, so it can't sign anything else. This is a stopgap until releases are
@@ -38,7 +38,7 @@ that types nothing: Print Screen, Insert, Pause, Scroll Lock or F13 to F24. For 
 **Insert**. (Insert on its own then stops toggling overwrite mode in other apps.)
 
 In the region overlay, letting go of the mouse captures the area you drew (and copies it, with Auto-copy on);
-**Esc** clears the selection you're drawing so you can start again; Esc with nothing selected cancels. Scrolling and Record keep the selection adjustable until you press Enter. Press **C** to pick the colour under the cursor: its hex code is copied and
+**Esc** clears the selection you're drawing so you can start again; Esc with nothing selected cancels. Scrolling and Record keep the selection adjustable until you press Enter. Press **C** to pick the color under the cursor: its hex code is copied and
 pinned as a small chip (click the code to copy again, double-click or Esc to unpin). The settings button at
 the end of the overlay's bar switches Auto-copy, Copy for chat and Redact personal info, and opens the settings windows.
 
@@ -50,8 +50,12 @@ sensitive, and it will cover some numbers that aren't personal: that's what Revi
 
 **Copy for chat** (the card's Copy menu, or a switch in the overlay's Capture settings that makes Auto-copy use
 it) puts a smaller copy on the clipboard for AI chats and messaging apps: sRGB, no metadata, long edge at most
-1568 px (never scaled up), as a PNG, or a JPEG (quality 85) if the PNG would be over 1 MB. The card shows the
-size, for example "Copied for chat · 1568 × 980 · 412 KB".
+1568 px (never scaled up), as a PNG of at most 1 MB. A capture that would be bigger is made smaller, down to half
+that size; only if it still doesn't fit is it a JPEG (quality 85). The card shows the size, for example "Copied for
+chat · 1568 × 980 · 412 KB", and says "Copied for chat as JPEG" when it is one.
+
+**Save As** always starts on PNG. Captures of an HDR screen can also be saved as JPEG XR, the second choice in the
+list. To get both files every time you save, choose **Save both** in Color & HDR.
 
 Window captures (Window mode and Alt+PrtSc) keep the window's rounded corners, with a transparent background
 outside them. The mouse cursor is left out of screenshots unless you switch on **Include cursor in screenshots**
@@ -64,9 +68,9 @@ reads the latest release from GitHub Releases and shows a card, "Version 1.1.x i
 Download", which opens the release page in your browser. Capta never downloads or installs an update itself,
 sends nothing about you, and makes no other network calls.
 
-**Colour & HDR** (tray menu → Settings…, then the Colour & HDR link) sets how HDR screens are tone-mapped, and whether saved files are sRGB or
-Display P3 (which keeps wide-gamut colours and embeds its profile; the clipboard always gets sRGB). It can also
-correct captures of an SDR monitor for its colour profile, so they look as they did on a calibrated or
+**Color & HDR** (tray menu → Settings…, then the Color & HDR link) sets how HDR screens are tone-mapped, and whether saved files are sRGB or
+Display P3 (which keeps wide-gamut colors and embeds its profile; the clipboard always gets sRGB). It can also
+correct captures of an SDR monitor for its color profile, so they look as they did on a calibrated or
 wide-gamut screen.
 
 Recordings are MP4 (H.264 + AAC) in your capture folder, with system audio and, if you switch it on,
@@ -95,7 +99,7 @@ msbuild Capta.slnx -restore -p:Configuration=Debug -p:Platform=x64
 
 Open `Capta.slnx` in Visual Studio and press F5 to deploy and run the packaged app.
 
-Unit tests (colour maths, PNG and ICC handling, cropping, scroll stitching, shortcuts) need no screen:
+Unit tests (color maths, PNG and ICC handling, cropping, scroll stitching, shortcuts) need no screen:
 
 ```powershell
 dotnet test tests\Capta.Tests\Capta.Tests.csproj -p:Platform=x64
@@ -108,7 +112,7 @@ GitHub Actions builds and tests every pull request (`.github/workflows/build.yml
 | Path | Purpose |
 | --- | --- |
 | `src/Capta` | The WinUI 3 app, packaged as MSIX (single-project packaging). |
-| `src/Stirling.Shared` | Brand resources shared with other Stirling apps: theme colours and app icons. |
+| `src/Stirling.Shared` | Brand resources shared with other Stirling apps: theme colors and app icons. |
 | `tests/Capta.Tests` | xUnit tests for the app's pure logic; they compile its source files directly. |
 | `tools/generate_icons.py` | Regenerates the logo/ico set in `src/Stirling.Shared/Assets/<App>`. |
 | `tools/generate_display_p3_icc.py` | Regenerates the Display P3 profile saved PNGs embed. |
@@ -173,6 +177,6 @@ no third-party services or components that send data elsewhere; text recognition
 Capta is made by [Stephen Stirling](https://github.com/stephenstirling). If it's useful to you,
 you can [buy me a coffee](https://buymeacoffee.com/stephenstirling).
 
-## Licence
+## License
 
 MIT. See [LICENSE](LICENSE).

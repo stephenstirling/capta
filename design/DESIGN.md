@@ -21,7 +21,7 @@ Colours, shapes and fonts are **not** here. They live in one place only: `src/St
 | Pin to screen | `04-pin-to-screen.png` | `Pinned.html` | `Views/PinWindow.xaml` | Built |
 | Tray flyout | `05-tray-flyout.png` | `Tray.html` | `Views/TrayFlyoutWindow.xaml` (left click); `Services/TrayIconService.cs` (right-click menu) | Built |
 | Startup & shortcuts | `06-startup-and-shortcuts.png` | `Startup.html` | `Views/StartupSettingsWindow.xaml` | Built (plus an About section at the bottom: version, © Stephen Stirling, licence link) |
-| Colour & HDR settings | `07-colour-and-hdr.png` | `Hdr.html` | `Views/ColourHdrWindow.xaml` | Built (monitor correction off by default) |
+| Color & HDR settings | `07-colour-and-hdr.png` | `Hdr.html` | `Views/ColourHdrWindow.xaml` | Built (monitor correction off by default) |
 | First-run setup | `08-first-run.png` | `FirstRun.html` | `Views/FirstRunWindow.xaml` | Built |
 | App icon | `09-app-icon.png` | `Icon.html` | `Stirling.Shared/Assets/Capta` | Done (concept A) |
 | Editor, dark / light | `10-…`, `11-…` | `Editor.html`, `EditorLight.html` | `Views/EditorWindow.xaml`, `Editor/` | Built without the Ocula parts (Decision 3) |
@@ -87,7 +87,7 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
      toolbar | Start with Windows | Settings… | Check for updates | About Capta… | Exit.
    - "Print Screen still opens Snipping Tool" + a **Fix** link tops the menu while Windows owns the key. It
      wraps, never truncates.
-   - Settings… opens Startup & shortcuts, which has a link to Colour & HDR. "Set up Capta…" shows under
+   - Settings… opens Startup & shortcuts, which has a link to Color & HDR. "Set up Capta…" shows under
      Settings… only until first-run setup is done. "Check for updates" is hidden in Store builds. "Make
      pinned captures clickable" appears under Show toolbar while a pin is click-through.
 9. **Updates are opt-out, local and passive** (website build only). Once a day in the background, and from the tray
@@ -101,7 +101,7 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
    check, Settings says "Updates come from Integra" with an **Open Integra** link in place of the switch and Check
    now, and the tray menu's "Check for updates" opens Integra.
 10. **The theme can be changed after setup.** Startup & shortcuts has an **Appearance** section (between Startup and
-    Capture) with a "Theme" row: a System / Light / Dark segmented control, the same control and brushes as Colour &
+    Capture) with a "Theme" row: a System / Light / Dark segmented control, the same control and brushes as Color &
     HDR's highlight roll-off. System (the default) follows the Windows light or dark mode. Choosing one applies to every
     open Capta window at once (`ThemeService.SetTheme`). The first-run picker sets the same value. The capture overlay
     stays dark.
@@ -123,6 +123,18 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
     takes focus, so a menu opened for the capture stays open; it is excluded from captures and closes before the capture
     runs. Cancel abandons the capture. Used by both delay routes: the toolbar or tray delay, and the overlay's delay menu.
 
+13. **PNG is what Capta saves** (2027-01-01). This overrides `Hdr.html` and `07-colour-and-hdr.png`:
+    - Save As always starts on PNG, whatever the HDR setting and the last choice. JPEG XR is second in the list, for
+      captures with an HDR original.
+    - "When capturing an HDR screen" has two options, **Tone-map to SDR** and **Save both**. Keep HDR is gone: its only
+      effect was to start Save As on JPEG XR. Anyone who had it gets Save both, which still keeps the HDR original.
+    - Save both never replaces a .jxr that is already there; the new one is "name (2).jxr".
+    - Copy for chat stays a PNG: over 1 MB it is scaled to 85, 70, 60, then 50% of the chat size. Only if that is still
+      over 1 MB is it a JPEG (quality 85), and the status line says "Copied for chat as JPEG".
+
+14. **American spelling in what people see** (2027-01-01): "Color", "License". The mockups and the names in the code
+    keep their spelling.
+
 ## Visual rules
 
 - **Fonts:** Segoe UI Variable Text for UI; Cascadia Mono for sizes, coordinates, hex values and shortcut keys.
@@ -142,7 +154,7 @@ drag grip · amber **New** button (Aperture glyph + "New") · dark inset group o
 Row 1: 96 × 60 thumbnail · green dot + "Copied to clipboard" (bold 14 px) with a muted line under it ("Region · 680 × 430 · tone-mapped from HDR") · dismiss ×.
 Row 2: **Copy** split button (Copy + chevron opening the menu) · **Edit**, wide amber primary · Save and Pin as 44 × 40 icon buttons.
 When personal info was redacted, a "Personal info found" block sits between row 1 and row 2 (`Editor.html`'s card: shield icon, "1 email address · redacted automatically", Review and Undo buttons; Decision 6).
-Copy menu: Copy image (Ctrl+C, checked default) · Copy for chat (a smaller sRGB copy: long edge at most 1568 px, never scaled up, no metadata; a PNG, or a JPEG at quality 85 if the PNG is over 1 MB; status line "Copied for chat · 1568 × 980 · 412 KB") · Copy image as HDR · Copy text in image (Ctrl+Shift+C) · Copy as file · Copy file path · separator · "Copy automatically after capture" toggle.
+Copy menu: Copy image (Ctrl+C, checked default) · Copy for chat (a smaller sRGB copy: long edge at most 1568 px, never scaled up, no metadata; a PNG of at most 1 MB, or a JPEG when none fits, Decision 13; status line "Copied for chat · 1568 × 980 · 412 KB") · Copy image as HDR · Copy text in image (Ctrl+Shift+C) · Copy as file · Copy file path · separator · "Copy automatically after capture" toggle.
 
 **Capture overlay**
 Dim `CaptaScrimBrush` outside the selection · 2 px amber frame · 8 white square handles with amber borders · thirds guides at 22% white · amber size badge with dark mono text above the top-left corner · circular 132 px loupe with white border, magnified pixels, amber crosshair and a centre-pixel box · readout pill below the loupe (coordinates · colour swatch · hex) · mode bar at the top matching the toolbar's modes · key hints under it (Space move, Shift square, Enter capture, Esc cancel). The mode bar and hints fade out (120 ms) while a selection is being dragged, so they never cover what is being selected, and return when the drag ends.

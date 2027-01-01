@@ -12,7 +12,7 @@ anything in **[square brackets]** is something only the maintainer can fill in o
   scrolling screenshots, screen recording, HDR-correct tone-mapping, on-device text recognition. It lives in the
   notification area and takes over the Print Screen key.
 - **Repository:** <https://github.com/stephenstirling/capta> (public)
-- **Licence:** MIT ([LICENSE](../LICENSE))
+- **License:** MIT ([LICENSE](../LICENSE))
 - **Homepage:** <https://github.com/stephenstirling/capta>
 - **Releases:** <https://github.com/stephenstirling/capta/releases>
 - **Version history:** 1.0.0 (first release), 1.1.0 in preparation; see [CHANGELOG.md](../CHANGELOG.md).
@@ -67,7 +67,7 @@ on for the GitHub account and for SignPath, which SignPath requires of approvers
 
 ## Third-party components
 
-| Component | Licence | Used for |
+| Component | License | Used for |
 | --- | --- | --- |
 | Windows App SDK / WinUI 3 (`Microsoft.WindowsAppSDK`) | Microsoft Software License Terms | UI and windowing |
 | Windows SDK Build Tools (`Microsoft.Windows.SDK.BuildTools`) | Microsoft Software License Terms | build-time only |
@@ -83,9 +83,9 @@ Each point can be checked by SignPath without taking our word for it.
 **Free and open to the public**
 
 - The repository is **public**, so anyone can read, clone and build it: <https://github.com/stephenstirling/capta>.
-- The licence is **MIT**, an OSI-approved open-source licence, in [`LICENSE`](../LICENSE) at the repository root,
+- The license is **MIT**, an OSI-approved open-source license, in [`LICENSE`](../LICENSE) at the repository root,
   and the README states it.
-- The app is free. There's no paid tier, licence key, account or feature gate. The only money link is a voluntary
+- The app is free. There's no paid tier, license key, account or feature gate. The only money link is a voluntary
   "Buy me a coffee" donation that unlocks nothing (the Microsoft Store listing is also free, in all markets).
 - Everything needed to build it is in the repository: `msbuild Capta.slnx -restore` (see the README's Build section),
   and the release package is built from source by a public GitHub Actions workflow.

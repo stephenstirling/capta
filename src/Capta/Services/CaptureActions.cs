@@ -93,29 +93,27 @@ public static partial class CaptureActions
     }
 
     /// <summary>
-    /// Save As dialog in the capture folder. Captures of an HDR screen can also be saved as JPEG XR;
-    /// Colour &amp; HDR decides the default and whether a .jxr goes beside the PNG. Returns the saved
-    /// path, or null if cancelled.
+    /// Save As dialog in the capture folder. It always starts on PNG; captures of an HDR screen can also be saved as
+    /// JPEG XR. With Save both (Color &amp; HDR), a .jxr goes beside the PNG. Returns the saved path, or null if
+    /// cancelled.
     /// </summary>
     public static async Task<string?> SaveAsAsync(CaptureResult capture, WindowId owner)
     {
         var hdr = capture.Image.HdrPixels is not null;
-        var handling = Settings.HdrHandling;
-        var hdrFirst = hdr && handling == HdrHandling.KeepHdr;
         var picker = new FileSavePicker(owner)
         {
             SuggestedFileName = ImageExport.DefaultFileName(),
             SuggestedFolder = CaptureFolderOrScreenshots(),
-            DefaultFileExtension = hdrFirst ? ".jxr" : ".png",
+            DefaultFileExtension = SaveFormats.Png.Extension,
+            InitialFileTypeIndex = SaveFormats.InitialIndex,
         };
-        if (hdrFirst) picker.FileTypeChoices.Add(JpegXrChoice, [".jxr"]);
-        picker.FileTypeChoices.Add("PNG image", [".png"]);
-        if (hdr && !hdrFirst) picker.FileTypeChoices.Add(JpegXrChoice, [".jxr"]);
+        foreach (var format in SaveFormats.For(hdr))
+            picker.FileTypeChoices.Add(format.Name, [format.Extension]);
 
         var result = await picker.PickSaveFileAsync();
         if (result is null) return null;
 
-        if (hdr && Path.GetExtension(result.Path).Equals(".jxr", StringComparison.OrdinalIgnoreCase))
+        if (hdr && SaveFormats.IsJpegXr(result.Path))
         {
             await SaveHdrAsync(capture.Image, result.Path);
             return result.Path;
@@ -123,12 +121,10 @@ public static partial class CaptureActions
 
         var file = await StorageFile.GetFileFromPathAsync(EnsureFileExists(result.Path));
         await SaveWithMetadataAsync(capture, file);
-        if (hdr && handling == HdrHandling.SaveBoth)
-            await SaveHdrAsync(capture.Image, Path.ChangeExtension(result.Path, ".jxr"));
+        if (hdr && Settings.HdrHandling == HdrHandling.SaveBoth)
+            await SaveHdrAsync(capture.Image, SaveFormats.HdrOriginalPath(result.Path, File.Exists));
         return result.Path;
     }
-
-    private const string JpegXrChoice = "JPEG XR image (HDR)";
 
     /// <summary>Copies the HDR original as a .jxr file (pastes into HDR-aware apps, Explorer and chat).</summary>
     public static async Task CopyAsHdrAsync(CaptureResult capture)

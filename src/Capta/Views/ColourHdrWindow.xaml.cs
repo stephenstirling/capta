@@ -84,9 +84,9 @@ public sealed partial class ColourHdrWindow : Window
                 Text = colour switch
                 {
                     { Hdr: true } c => $"HDR on · SDR white {c.SdrWhiteNits:0} nits",
-                    { AutoColour: true } => "SDR · Auto colour management",
+                    { AutoColour: true } => "SDR · Auto color management",
                     { } => "SDR · sRGB",
-                    _ => "Colour info unavailable",
+                    _ => "Color info unavailable",
                 },
                 FontSize = 12,
                 Margin = new Thickness(0, 3, 0, 0),
@@ -256,7 +256,6 @@ public sealed partial class ColourHdrWindow : Window
         foreach (var (button, on, dot, value) in new[]
         {
             (HdrToneMap, HdrToneMapOn, HdrToneMapDot, HdrHandling.ToneMap),
-            (HdrKeep, HdrKeepOn, HdrKeepDot, HdrHandling.KeepHdr),
             (HdrBoth, HdrBothOn, HdrBothDot, HdrHandling.SaveBoth),
         })
         {

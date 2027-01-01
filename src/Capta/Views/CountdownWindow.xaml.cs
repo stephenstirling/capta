@@ -29,7 +29,7 @@ public sealed partial class CountdownWindow : Window
                 var tick = Task.Delay(TimeSpan.FromSeconds(1));
                 if (await Task.WhenAny(tick, window._cancelled.Task) != tick)
                 {
-                    Log.Info("Capture delay cancelled");
+                    Log.Info("Capture delay canceled");
                     return false;
                 }
             }

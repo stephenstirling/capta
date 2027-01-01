@@ -127,7 +127,7 @@ public sealed class CaptureHistory
                     var name = $"{item.CapturedAt.UtcTicks}.png";
                     await WriteAtomicAsync(Path.Combine(_folder, name), async file =>
                     {
-                        using var png = await ImageExport.EncodePngAsync(item.Image);
+                        using var png = await ImageEncoder.EncodePngAsync(item.Image);
                         await png.AsStreamForRead().CopyToAsync(file);
                     });
                     _files[item] = name;

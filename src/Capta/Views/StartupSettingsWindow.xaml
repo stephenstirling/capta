@@ -243,10 +243,10 @@
 
                             <!-- Colour & HDR lives in its own window. -->
                             <StackPanel>
-                                <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionLabel}" Text="COLOUR" />
+                                <TextBlock Margin="0,0,0,4" Style="{StaticResource SectionLabel}" Text="COLOR" />
                                 <Grid MinHeight="48">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Colour &amp; HDR" />
+                                        <TextBlock Text="Color &amp; HDR" />
                                         <TextBlock FontSize="12" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="HDR tone-mapping, sRGB or Display P3, monitor profiles" />
                                     </StackPanel>
                                     <HyperlinkButton HorizontalAlignment="Right" Padding="8,4" Click="OnColourAndHdr" Content="Open…" />
@@ -400,8 +400,8 @@
                                     <TextBlock x:Name="CopyrightText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="{ThemeResource CaptaFloatingMutedBrush}" />
                                 </Grid>
                                 <Grid MinHeight="48">
-                                    <TextBlock VerticalAlignment="Center" Text="Licence" />
-                                    <HyperlinkButton x:Name="LicenseLink" HorizontalAlignment="Right" Padding="8,4" Click="OnLicense" ToolTipService.ToolTip="Read the licence" />
+                                    <TextBlock VerticalAlignment="Center" Text="License" />
+                                    <HyperlinkButton x:Name="LicenseLink" HorizontalAlignment="Right" Padding="8,4" Click="OnLicense" ToolTipService.ToolTip="Read the license" />
                                 </Grid>
                                 <StackPanel Margin="0,4,0,0" Orientation="Horizontal" Spacing="4">
                                     <HyperlinkButton Padding="8,4" Click="OnWebsite" Content="Website" />

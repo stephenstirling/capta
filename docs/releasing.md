@@ -55,7 +55,7 @@ the draft release (a manual run of the workflow keeps it as the `capta-setup` ar
 - **Why throwaway keys were safe.** The key existed only on that runner and was gone when the job ended, so a
   trusted certificate couldn't sign anything else. Packages from different releases still update each other:
   Windows matches them by the publisher name in the manifest (`CN=StephenStirling`), not by the certificate.
-- **What users see.** SmartScreen warns about an unrecognised publisher, because the setup program itself isn't
+- **What users see.** SmartScreen warns about an unrecognized publisher, because the setup program itself isn't
   signed by a certificate Windows trusts. The release notes and README say so. Some antivirus products are also wary
   of unsigned installers; if one flags it, report it to the vendor.
 - **The trust it leaves behind.** The certificate stays in Trusted People after Capta is removed. The commands to

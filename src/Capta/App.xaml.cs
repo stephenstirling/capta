@@ -530,7 +530,7 @@ public partial class App : Application
     {
         var chip = new ColourChipWindow(colour);
         CaptureActions.CopyText(chip.Hex);
-        Log.Info($"Picked colour {chip.Hex}");
+        Log.Info($"Picked color {chip.Hex}");
         chip.ShowAt(at);
     }
 
