@@ -1,6 +1,6 @@
 # Plan for Capta 1.2.0: a plain signed program
 
-Status: a plan. Nothing here is built.
+Status: approved. Steps 1, 2 and 4 of the order of work are built on the branch `move-to-program`; nothing is released.
 
 ## Goal
 
@@ -56,11 +56,13 @@ Integra closes the old Capta with `--quit` as it does today, unpacks 1.2.0 and s
 4. Notes whether the old startup task was on, including when the user had turned it off in Windows, and sets the new `Run`
    entry to match.
 5. Reads everything back and compares it. Only then does it write "moved".
-6. Removes the old package for this user (no administrator needed). If that fails, it tries again at the next start.
+6. Once its tray icon and Print Screen work, removes the old package for this user (no administrator needed). If that fails,
+   it tries again at the next start. If the old Capta was used again meanwhile, its data is backed up again first.
 
 If steps 3 to 5 fail, the old Capta stays installed and untouched, and 1.2.0 says what went wrong. Saved screenshots and
-recordings are in the user's own folders and are never touched. A copy of the old settings file stays in
-`%LocalAppData%\Capta\from-1.1` for going back to 1.1.x.
+recordings are in the user's own folders and are never touched. A complete
+copy of the old settings, shortcuts, startup choice and Recent captures stays in `%LocalAppData%\Capta\from-1.1` until the new
+Capta has worked: the old package is gone, a capture was taken with the new one, and two weeks have passed.
 
 People without Integra: 1.1.x's update card opens the release page, which explains the zip. They unzip it, start
 `Capta.exe`, and the same move runs. Their notes must say to put the folder where it will stay.
@@ -102,8 +104,8 @@ Windows lets only an administrator remove them, so this is one optional approval
 1. **Yellow capture border: tested, not a blocker.** A program without a package (branch `border-test`) turned the border off
    for the screen and for a window on Windows 11 25H2 (x64 and ARM64 builds). Windows' own setting decides, not the package:
    Settings > Privacy & security > Screenshot borders, "Let desktop apps turn off the screenshot border". Windows Server 2022 and
-   2025 have it off; the border stayed there until it was turned on. Capta should ask for borderless capture as it does now, and when
-   Windows refuses, say where the setting is. Not tested: Windows 11 22H2 to 24H2.
+   2025 have it off; the border stayed there until it was turned on. Capta asks for borderless capture as before, and when
+   Windows refuses, says so once with a button that opens the setting (decided). Not tested: Windows 11 22H2 to 24H2.
 2. **The move.** Test 1.1.0 and the last 1.1.x, with startup on, off, and off in Windows; full, empty and damaged history; a
    recording in progress; power loss between each step.
 3. **Going back** from 1.2.0 to 1.1.x.
