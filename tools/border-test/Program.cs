@@ -1,6 +1,6 @@
 // A program without a package captures the screen and a window with and without IsBorderRequired, and takes an ordinary
-// (GDI) picture of the screen meanwhile, which shows whatever Windows drew around the captured thing. Plain gray windows
-// cover the screen, so any other color at the edges is the border. Writes result.txt and the pictures to a folder.
+// (GDI) picture of the screen meanwhile, which shows whatever Windows drew around the captured thing. Every pixel at the edges that
+// differs from a picture taken with nothing captured is the border. Writes result.txt and the pictures to a folder.
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -19,6 +19,7 @@ internal static class Program
     private static readonly Color Front = Color.FromArgb(0xA0, 0xA0, 0xA0);
     private static readonly StringBuilder Report = new();
     private static string s_folder = "";
+    private static Bitmap? s_before; // nothing captured
 
     private static void Say(string line) => Report.AppendLine(line);
 
@@ -35,7 +36,6 @@ internal static class Program
         var screen = Screen.PrimaryScreen!.Bounds;
         var back = Plain(Back, screen);
         var front = Plain(Front, new Rectangle(screen.X + screen.Width / 4, screen.Y + screen.Height / 4, screen.Width / 2, screen.Height / 2));
-        front.Owner = back;
         var code = 1;
         back.Shown += async (_, _) =>
         {
@@ -57,7 +57,7 @@ internal static class Program
     private static Form Plain(Color color, Rectangle bounds) => new()
     {
         FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = bounds,
-        BackColor = color, TopMost = true, ShowInTaskbar = false,
+        BackColor = color, TopMost = true, // an ordinary top-level window: Windows refuses to capture others
     };
 
     private static async Task RunAsync(Rectangle screen, Form back, Form front)
@@ -67,6 +67,7 @@ internal static class Program
         var window = WinRTInterop.CreateItemForWindow(front.Handle);
 
         Look("0 nothing captured", screen, front.Bounds);
+        Look("00 nothing captured, again", screen, front.Bounds);
         // The ordinary border before and after each borderless try, so a missing border can't be a border that's late.
         foreach (var (name, item) in new[] { ("screen", monitor), ("window", window) })
         {
@@ -104,7 +105,7 @@ internal static class Program
 
     private static void Look(string name, Rectangle screen, Rectangle window)
     {
-        using var picture = new Bitmap(screen.Width, screen.Height, PixelFormat.Format32bppArgb);
+        var picture = new Bitmap(screen.Width, screen.Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(picture)) g.CopyFromScreen(screen.Location, Point.Empty, screen.Size);
         window.Offset(-screen.X, -screen.Y);
         var other = new Dictionary<int, int>();
@@ -118,12 +119,13 @@ internal static class Program
             var windowEdge = around.Contains(x, y) && !inside.Contains(x, y);
             if (!screenEdge && !windowEdge) continue;
             var c = picture.GetPixel(x, y);
-            if (c.ToArgb() == Back.ToArgb() || c.ToArgb() == Front.ToArgb()) continue;
+            if (s_before is null || c.ToArgb() == s_before.GetPixel(x, y).ToArgb()) continue;
             if (screenEdge) atScreenEdge++; else atWindowEdge++;
             other[c.ToArgb()] = other.GetValueOrDefault(c.ToArgb()) + 1;
         }
         var top = string.Join(" ", other.OrderByDescending(p => p.Value).Take(3).Select(p => $"#{p.Key & 0xFFFFFF:X6}x{p.Value}"));
-        Say($"{name}: border pixels at the screen's edge {atScreenEdge}, at the window's edge {atWindowEdge} {top}");
+        Say($"{name}: {(atScreenEdge + atWindowEdge > 0 ? "BORDER" : "no border")}, pixels at the screen's edge {atScreenEdge}, at the window's edge {atWindowEdge} {top}");
         picture.Save(Path.Combine(s_folder, string.Concat(name.Split('[')[0].Trim().Split(Path.GetInvalidFileNameChars())) + ".png"));
+        if (s_before is null) s_before = picture; else picture.Dispose();
     }
 }

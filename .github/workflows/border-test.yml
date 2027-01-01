@@ -26,6 +26,8 @@ jobs:
         shell: pwsh
         run: |
           (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version | Format-List | Out-String).Trim()
+          Stop-Process -Name WWAHost, WebExperienceHostApp -Force -ErrorAction SilentlyContinue   # Windows' first-run screen
+          Start-Sleep 2
           $p = Start-Process out/BorderTest.exe -ArgumentList "$pwd\result" -PassThru
           if (-not $p.WaitForExit(90000)) { 'Timed out'; $p.Kill() }
           Get-Content result/result.txt
