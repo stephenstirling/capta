@@ -77,9 +77,20 @@ function Save-Screen([string]$Name) {
     [Drawing.Graphics]::FromImage($bitmap).CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
     $bitmap.Save("$OutputDir\$Case-$Name.png"); $bitmap.Dispose()
 }
-function Get-OldValues {
+# The old Capta's settings, after changing the given ones. Closed at once: while anything holds them, Windows can't install
+# the old Capta again.
+function Get-OldValues([hashtable]$Change = @{}) {
     [void][Windows.Management.Core.ApplicationDataManager, Windows.Management.Core, ContentType = WindowsRuntime]
-    , [Windows.Management.Core.ApplicationDataManager]::CreateForPackageFamily($family).LocalSettings.Values   # the collection, not its items
+    $data = [Windows.Management.Core.ApplicationDataManager]::CreateForPackageFamily($family)
+    try {
+        $values = $data.LocalSettings.Values
+        $item = [Collections.Generic.IDictionary[string, object]].GetProperty('Item')
+        foreach ($key in $Change.Keys) { $item.SetValue($values, $Change[$key], [object[]]@($key)) }
+        $copy = @{}
+        foreach ($pair in $values) { $copy[$pair.Key] = $pair.Value }
+        $copy
+    }
+    finally { [void][IDisposable].GetMethod('Dispose').Invoke($data, $null) }
 }
 function Get-Hashes([string]$Folder) {
     Get-ChildItem $Folder -File | Where-Object Extension -ne '.tmp' | Sort-Object Name | ForEach-Object { "$($_.Name) $((Get-FileHash $_.FullName).Hash)" }
@@ -194,11 +205,7 @@ try {
         'HdrHandling' = 2; 'CaptureFolder' = "$env:USERPROFILE\Pictures\Caf$([char]0xE9) captures"; 'LastRegion' = '10,20,300,200'
         'Shortcut.FullScreen' = 'CS:124'; 'Shortcut.GrabText' = 'C:125'; 'FirstRunDone' = $true; 'CheckForUpdates' = $false
     }
-    $values = Get-OldValues
-    $item = [Collections.Generic.IDictionary[string, object]].GetProperty('Item')
-    foreach ($key in $wanted.Keys) { $item.SetValue($values, $wanted[$key], [object[]]@($key)) }
-    $expected = @{}
-    foreach ($pair in $values) { $expected[$pair.Key] = $pair.Value }
+    $expected = Get-OldValues -Change $wanted
     Write-Host "The old Capta has $($expected.Count) settings"
     Assert ($expected.Count -gt $wanted.Count) 'the old Capta wrote settings of its own too'
     $hashes = @(Get-Hashes "$state\Recent")
@@ -360,7 +367,9 @@ public static class Disk {
         Invoke-MessageBox 'First install Capta 1.1.5' 'No'   # it offers the page
         Assert (Get-Process Capta) 'the new Capta goes on'
         $process = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
-        Assert ($process.ExitCode -eq 0) 'the old setup installs beside it'
+        # Setup's exit code is 0 even when Windows refuses the package, so look for the package itself.
+        if (-not (Get-AppxPackage StephenStirling.Capta)) { Get-Content "$env:TEMP\Capta-Setup.log" -ErrorAction SilentlyContinue | Out-String | Write-Host }
+        Assert ($process.ExitCode -eq 0 -and (Get-AppxPackage StephenStirling.Capta)) 'the old setup installs beside it'
         Invoke-Button "Go back$([char]0x2026)"
         Start-Sleep 2; Save-Screen 'go-back'
         Invoke-MessageBox 'Go back to Capta 1.1?' 'Yes'

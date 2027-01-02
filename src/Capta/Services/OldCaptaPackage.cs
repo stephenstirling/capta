@@ -37,8 +37,12 @@ public sealed partial class OldCaptaPackage : IOldCapta
 
     public string RecentFolder => Path.Combine(_localState, "Recent");
 
-    public IReadOnlyDictionary<string, object> ReadSettings() =>
-        ApplicationDataManager.CreateForPackageFamily(FamilyName).LocalSettings.Values.ToDictionary(v => v.Key, v => v.Value);
+    /// <summary>Closed at once: while this process holds the old settings file, Windows can't install 1.1 again (0x80073CF6).</summary>
+    public IReadOnlyDictionary<string, object> ReadSettings()
+    {
+        using var data = ApplicationDataManager.CreateForPackageFamily(FamilyName);
+        return data.LocalSettings.Values.ToDictionary(v => v.Key, v => v.Value);
+    }
 
     /// <summary>
     /// Windows lets only the package itself ask about its startup task, so this reads where Windows keeps it: 2 is on and
@@ -88,9 +92,12 @@ public sealed partial class OldCaptaPackage : IOldCapta
 
     public void Restore(IReadOnlyDictionary<string, object> settings, string recentFolder, bool startWithWindows)
     {
-        var values = ApplicationDataManager.CreateForPackageFamily(FamilyName).LocalSettings.Values;
-        values.Clear();
-        foreach (var (key, value) in settings) values[key] = value;
+        using (var data = ApplicationDataManager.CreateForPackageFamily(FamilyName))
+        {
+            var values = data.LocalSettings.Values;
+            values.Clear();
+            foreach (var (key, value) in settings) values[key] = value;
+        }
 
         Directory.CreateDirectory(RecentFolder);
         foreach (var file in Directory.EnumerateFiles(RecentFolder).ToList()) File.Delete(file);
