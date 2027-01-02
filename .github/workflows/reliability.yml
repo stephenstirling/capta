@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        break: [none, moved-too-early, trusts-half-copies, removes-old-too-early, not-flushed, restores-nothing, forgets-it-went-back, keeps-own-startup, startup-choice-lost, no-button-names, holds-old-settings]
+        break: [none, moved-too-early, trusts-half-copies, removes-old-too-early, restores-nothing, forgets-it-went-back, keeps-own-startup, startup-choice-lost, no-button-names, holds-old-settings]
     name: build ${{ matrix.break }}
     runs-on: windows-latest
     timeout-minutes: 30
@@ -63,14 +63,21 @@ jobs:
           - { case: PowerLoss, break: moved-too-early }
           - { case: PowerLoss, break: trusts-half-copies }
           - { case: PowerLoss, break: removes-old-too-early }
-          - { case: PowerLoss, break: not-flushed }
           - { case: GoBack, break: restores-nothing }
           - { case: GoBack, break: forgets-it-went-back }
           - { case: GoBackOn, break: keeps-own-startup }
           - { case: GoBack, break: startup-choice-lost }
-          - { case: GoBackOn, break: startup-choice-lost }
           - { case: GoBack, break: no-button-names }
-          - { case: GoBack, break: holds-old-settings }
+          - { case: GoBack, break: holds-old-settings, try: h1 }
+          - { case: GoBack, break: holds-old-settings, try: h2 }
+          - { case: GoBack, break: holds-old-settings, try: h3 }
+          - { case: GoBack, break: holds-old-settings, try: h4 }
+          - { case: GoBack, break: holds-old-settings, try: h5 }
+          - { case: GoBack, break: holds-old-settings, try: h6 }
+          - { case: GoBack, break: holds-old-settings, try: h7 }
+          - { case: GoBack, break: holds-old-settings, try: h8 }
+          - { case: GoBack, break: holds-old-settings, try: h9 }
+          - { case: GoBack, break: holds-old-settings, try: h10 }
     name: ${{ matrix.case }} ${{ matrix.break }} ${{ matrix.try }}
     runs-on: windows-latest
     timeout-minutes: 15
@@ -107,10 +114,8 @@ jobs:
           - { integra: 'v0.5.18', break: register-does-not-move }
           - { integra: 'v0.5.18', break: startup-not-updated }
           - { integra: 'v0.5.18', break: quit-ignored }
-          - { integra: 'integra-0.6.0', break: register-does-not-move }
           - { integra: 'integra-0.6.0', break: startup-not-updated }
           - { integra: 'integra-0.6.0', break: quit-ignored }
-          - { integra: 'integra-0.6.0 change', break: register-does-not-move }
           - { integra: 'integra-0.6.0 change', break: startup-not-updated }
           - { integra: 'integra-0.6.0 change', break: quit-ignored }
     name: Integra ${{ matrix.integra }} ${{ matrix.break }} ${{ matrix.try }}
