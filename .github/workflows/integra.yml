@@ -71,4 +71,5 @@ jobs:
         run: |
           gh release download v1.1.5 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
           if ($LASTEXITCODE -ne 0) { throw 'Could not download Capta 1.1.5.' }
-          ./tools/Test-Integra.ps1 -Integra "$pwd\integra" -Releases "$pwd\releases" -Setup (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -CatalogChange:$${{ matrix.change || false }}
+          Move-Item integra C:\integra   # inside Capta's folder it would take on Capta's build settings
+          ./tools/Test-Integra.ps1 -Integra C:\integra -Releases "$pwd\releases" -Setup (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -CatalogChange:$${{ matrix.change || false }}

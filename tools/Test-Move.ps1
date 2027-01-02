@@ -85,15 +85,13 @@ function Get-Hashes([string]$Folder) {
 }
 # A button in any window, as a screen reader finds it. Capta's cards are left out of screenshots, so a picture can't show them.
 function Get-CaptaWindows {
-    foreach ($id in (Get-Process Capta).Id) {
+    foreach ($id in (Get-Process Capta, CaptaPreview -ErrorAction SilentlyContinue).Id) {
         [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty, $id)))
     }
 }
 function Find-Button([string]$Name) {
     $condition = New-Object Windows.Automation.AndCondition(
-        (New-Object Windows.Automation.OrCondition(   # an icon button's tooltip is its help text
-            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
-            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::HelpTextProperty, $Name)))),
+        (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
         (New-Object Windows.Automation.OrCondition(
             (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
             (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Hyperlink)))))
@@ -102,7 +100,13 @@ function Find-Button([string]$Name) {
 function Get-StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Capta }   # a runner may have no Run key at all
 function Invoke-Button([string]$Name, [int]$Seconds = 15) {
     $until = (Get-Date).AddSeconds($Seconds)
-    while (-not ($button = Find-Button $Name)) { if ((Get-Date) -gt $until) { throw "FAILED: no button $Name" }; Start-Sleep -Milliseconds 300 }
+    while (-not ($button = Find-Button $Name)) {
+        if ((Get-Date) -gt $until) {
+            foreach ($window in Get-CaptaWindows) { Write-Host "Window '$($window.Current.Name)' $($window.Current.BoundingRectangle): $(@($window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | ')" }
+            throw "FAILED: no button $Name"
+        }
+        Start-Sleep -Milliseconds 300
+    }
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Write-Host "ok: pressed $Name"
 }
@@ -114,6 +118,7 @@ function Test-Settings([string]$Place) {
 function Test-History([string]$Place) {
     Assert (-not (Compare-Object $hashes @(Get-Hashes $Place))) "all $($hashes.Count) history files are identical in $Place"
 }
+(New-Object -ComObject Shell.Application).MinimizeAll()   # the runner's terminal would cover Capta's windows
 function Start-Old { Start-Process "shell:AppsFolder\$family!App" }
 function Stop-New { Start-Process $exe '--quit' -Wait; Wait-For { -not (Get-Process Capta -ErrorAction SilentlyContinue) } 'the new Capta quits with --quit' }
 
@@ -192,6 +197,7 @@ try {
         Wait-For { Test-Log "$own\capta.log" 'Preview: tray icon, no shortcuts' } 'the preview starts'
         Start-Sleep 5
         Save-Screen 'preview'
+        Assert (Find-Button 'Startup & shortcuts') 'and shows its toolbar'
         Assert ((Get-Process CaptaPreview) -and -not $old.HasExited) 'both are running'
         $before = @(Select-String '\] Captured \d+x\d+' "$state\capta.log").Count
         [Input]::Press(0x11, 0x10, 0x7C)   # the old Capta's own shortcut for a full-screen capture
@@ -225,6 +231,27 @@ try {
             if ($LASTEXITCODE) { throw "diskpart: $said" }
         }
         Invoke-DiskPart "create vdisk file=`"$vhd`" maximum=4000 type=expandable", "select vdisk file=`"$vhd`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=V'
+        # diskpart takes seconds; this detaches the disk at once.
+        Add-Type -TypeDefinition @'
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class Disk {
+    [StructLayout(LayoutKind.Sequential)] struct StorageType { public uint Device; public Guid Vendor; }
+    [DllImport("virtdisk.dll", CharSet = CharSet.Unicode)] static extern int OpenVirtualDisk(ref StorageType type, string path, uint access, uint flags, IntPtr parameters, out IntPtr handle);
+    [DllImport("virtdisk.dll")] static extern int DetachVirtualDisk(IntPtr handle, uint flags, uint providerFlags);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    static IntPtr handle;
+    public static void Open(string path) {
+        var type = new StorageType { Device = 3, Vendor = new Guid("EC984AEC-A0F9-47e9-901F-71415A66345B") };
+        var error = OpenVirtualDisk(ref type, path, 0x00040000, 0, IntPtr.Zero, out handle);
+        if (error != 0) throw new Win32Exception(error);
+    }
+    public static void Pull() {
+        var error = DetachVirtualDisk(handle, 0, 0);
+        CloseHandle(handle);
+        if (error != 0) throw new Win32Exception(error);
+    }
+}
+'@
         cmd /c mklink /J "$new" 'V:\' | Out-Null
         function Test-OldIntact([string]$When) {
             $values = Get-OldValues
@@ -243,14 +270,18 @@ try {
             foreach ($step in $steps.Keys) {
                 Get-ChildItem $new -Force -Exclude 'System Volume Information', '$RECYCLE.BIN' | Remove-Item -Recurse -Force
                 Remove-ItemProperty $runKey Capta -ErrorAction SilentlyContinue
+                if ($pull) { [Disk]::Open($vhd) }
                 $process = Start-Process $exe -PassThru
                 $until = (Get-Date).AddSeconds(40)
                 while (-not $(try { & $steps[$step] } catch [IO.IOException] { $false })) { if ((Get-Date) -gt $until) { throw "FAILED: never reached: $step" } }
-                if ($pull) { Invoke-DiskPart "select vdisk file=`"$vhd`"", 'detach vdisk' }
+                if ($pull) { [Disk]::Pull() }
                 if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
                 if ($pull) { Invoke-DiskPart "select vdisk file=`"$vhd`"", 'attach vdisk'; Wait-For { Test-Path 'V:\' } 'the disk is back' }
                 $left = (Get-ChildItem $new -Name) -join ', '
                 Write-Host "--- $(if ($pull) { 'Disk pulled' } else { 'Capta ended' }) $step. Left: $left"
+                $early = $step -in 'while the backup is written', 'when the backup is complete', 'while the history is copied'
+                $done = (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"')
+                Assert (-not ($early -and $done)) 'it was cut off before the move was done'
                 Test-OldIntact $step
                 $from = if (Test-Path "$new\capta.log") { @(Get-Content "$new\capta.log").Count } else { 0 }
                 $again = Start-Process $exe -PassThru
