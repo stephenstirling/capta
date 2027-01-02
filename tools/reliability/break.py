@@ -12,7 +12,9 @@ BREAKS = {
     'removes-old-too-early': [(D, '            TakeBackup(old, now);\n        }\n        // else', '            TakeBackup(old, now);\n            old.Remove();\n        }\n        // else', 1)],
     'not-flushed': [(D, 'target.Flush(flushToDisk: true);', 'target.Flush();', 1), (S, 'key.Flush();', '', 1),
                     ('src/Capta/Services/SettingsStore.cs', 'file.Flush(flushToDisk: true);', 'file.Flush();', 1)],
+    'rebackup-half-deleted': [(D, 'if (!state.Removing && ', 'if (', 1)],
     # going back
+    'holds-old-settings': [(O, 'using var data = ', 'var data = ', 1)],
     'restores-nothing': [(D, '        old.Restore(settings, recent, info.StartWithWindows);\n', '', 1),
                          (D, 'if (!SameSettings(settings, Supported(old.ReadSettings())) || !SameFiles(recent, old.RecentFolder))', 'if (info.Version.Length == 0)', 1)],
     'forgets-it-went-back': [(D, '        WriteState(ReadState()! with { Stage = Stage.WentBack });\n', '', 1)],

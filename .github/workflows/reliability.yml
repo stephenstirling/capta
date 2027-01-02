@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        break: [none, moved-too-early, trusts-half-copies, removes-old-too-early, not-flushed, restores-nothing, forgets-it-went-back, keeps-own-startup, startup-choice-lost, no-button-names]
+        break: [none, moved-too-early, trusts-half-copies, removes-old-too-early, not-flushed, restores-nothing, forgets-it-went-back, keeps-own-startup, startup-choice-lost, no-button-names, holds-old-settings]
     name: build ${{ matrix.break }}
     runs-on: windows-latest
     timeout-minutes: 30
@@ -70,6 +70,7 @@ jobs:
           - { case: GoBack, break: startup-choice-lost }
           - { case: GoBackOn, break: startup-choice-lost }
           - { case: GoBack, break: no-button-names }
+          - { case: GoBack, break: holds-old-settings }
     name: ${{ matrix.case }} ${{ matrix.break }} ${{ matrix.try }}
     runs-on: windows-latest
     timeout-minutes: 15
