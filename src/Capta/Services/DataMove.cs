@@ -66,6 +66,8 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         public Stage Stage { get; init; }
         public string? FromVersion { get; init; }
         public DateTimeOffset MovedAt { get; init; }
+        /// <summary>Windows was asked to remove the old package, so what is left of its data may be incomplete.</summary>
+        public bool Removing { get; init; }
         public bool OldRemoved { get; init; }
         public bool TookCapture { get; init; }
         public bool BackupDeleted { get; init; }
@@ -121,10 +123,20 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         if (old is not null)
         {
             if (old.Close() != CloseResult.Closed) return false; // next start
-            if (!BackupMatches(old)) TakeBackup(old, now);
-            old.Remove();
+            // Not after a removal that was cut off (a power loss): half-deleted data must never replace the good backup.
+            if (!state.Removing && !BackupMatches(old)) TakeBackup(old, now);
+            WriteState(state = state with { Removing = true });
+            try
+            {
+                old.Remove();
+            }
+            catch
+            {
+                if (BackupMatches(old)) WriteState(state with { Removing = false }); // refused, and nothing is gone
+                throw;
+            }
         }
-        WriteState(state with { OldRemoved = true });
+        WriteState(state with { Removing = false, OldRemoved = true });
         return true;
     }
 

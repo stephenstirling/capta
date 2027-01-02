@@ -302,8 +302,16 @@ public static class Disk {
                 Test-OldIntact $step
                 $from = if (Test-Path "$new\capta.log") { @(Get-Content "$new\capta.log").Count } else { 0 }
                 $again = Start-Process $exe -PassThru
-                Wait-For { (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"') -and (Get-Content "$new\capta.log" | Select-Object -Skip $from | Select-String 'Move from 1.1: ') } 'the next start finishes the move'
-                $again.Kill(); $again.WaitForExit()   # before it removes the old one, which the next round needs
+                # Ended at once, before it removes the old one, which the next round needs.
+                $until = (Get-Date).AddSeconds(40)
+                while (-not $(try { (Get-Content "$new\capta.log" -ErrorAction Stop | Select-Object -Skip $from) -match 'Move from 1.1: (Moved|Nothing)' } catch { $false })) {
+                    if ((Get-Date) -gt $until) { throw 'FAILED: the next start never finished the move' }
+                    Start-Sleep -Milliseconds 5
+                }
+                $again.Kill(); $again.WaitForExit()
+                $state_ = Get-Content "$new\move.json" -Raw | ConvertFrom-Json
+                if ($state_.Removing -or $state_.OldRemoved) { throw 'The test was too slow: Capta was already removing the old one' }
+                Assert ($state_.Stage -eq 'Moved') 'the next start finishes the move'
                 foreach ($place in $new, "$new\from-1.1") { Test-Settings $place; Test-History "$place\Recent" }
                 Assert ((Get-StartupEntry) -eq "`"$exe`" --startup") 'and it starts with Windows, as before'
             }

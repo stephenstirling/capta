@@ -106,6 +106,23 @@ public sealed class DataMoveTests : IDisposable
     }
 
     [Fact]
+    public void A_removal_cut_off_by_a_power_loss_never_damages_the_backup()
+    {
+        Move.Run(_old, Now, out _);
+        _old.OnRemove = () =>
+        {
+            _old.Settings.Clear();
+            File.Delete(Path.Combine(_old.RecentFolder, "1.png"));
+            throw new PowerLossException();
+        };
+        Assert.Throws<PowerLossException>(() => Move.RemoveOld(_old, Now));
+        _old.OnRemove = null;
+        Assert.True(Move.RemoveOld(_old, Now));
+        Assert.Equal(7, JsonSettingsStore.Read(At("from-1.1", "settings.json")).Count);
+        Assert.True(File.Exists(At("from-1.1", "Recent", "1.png")));
+    }
+
+    [Fact]
     public void A_1_1_installed_again_later_is_left_alone()
     {
         Move.Run(_old, Now, out _);
