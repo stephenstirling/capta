@@ -25,6 +25,9 @@ public class CaptaInIntegraTests(ITestOutputHelper output)
     public async Task Capta_1_2_0_appears()
     {
         AppCommand.IsAdministrator = () => false; // the runner is one; people aren't
+#if INTEGRA_060
+        RunningApps.List = RunningApps.ListPrograms; // Integra's tests see only programs in the temporary folder; Integra itself sees all
+#endif
         var catalog = System.Text.Json.JsonSerializer.Deserialize<List<CatalogEntry>>(File.ReadAllText(Environment.GetEnvironmentVariable("INTEGRA_CATALOG")!), JsonFile.Options)!;
         var entry = catalog.Single(e => e.Id == "capta");
         var github = new FakeGitHub();

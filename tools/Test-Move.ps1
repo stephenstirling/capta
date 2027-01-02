@@ -113,8 +113,8 @@ function Invoke-Button([string]$Name, [int]$Seconds = 15) {
 }
 function Invoke-MessageBox([string]$Text, [string]$Button) {
     # Windows' own message box: the right one, and it has to go. Its buttons only take a click while it is in front.
-    $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-    $find = { foreach ($window in Get-CaptaWindows) { if ($window.Current.ClassName -eq '#32770') { return $window }; $box = $window.FindFirst('Children', $condition); if ($box) { return $box } } }
+    $isBox = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')   # not $condition: Wait-For has one
+    $find = { foreach ($window in Get-CaptaWindows) { if ($window.Current.ClassName -eq '#32770') { return $window }; $box = $window.FindFirst('Children', $isBox); if ($box) { return $box } } }
     Wait-For { & $find } 'a message box opens'
     $said = @((& $find).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' '
     Assert ($said.Contains($Text)) "it says '$Text' ($($said -replace '\s+', ' '))"
