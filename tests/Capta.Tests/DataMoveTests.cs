@@ -106,6 +106,17 @@ public sealed class DataMoveTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_that_something_reads_for_a_moment_does_not_stop_the_move()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(At("move.json"))!);
+        File.WriteAllText(At("move.json"), "{ \"Stage\": \"Moving\" }");
+        var reader = new FileStream(At("move.json"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Delay(400).ContinueWith(_ => reader.Dispose(), TaskScheduler.Default);
+        Assert.Equal(MoveOutcome.Moved, Move.Run(_old, Now, out _));
+        await release;
+    }
+
+    [Fact]
     public void A_removal_cut_off_by_a_power_loss_never_damages_the_backup()
     {
         Move.Run(_old, Now, out _);

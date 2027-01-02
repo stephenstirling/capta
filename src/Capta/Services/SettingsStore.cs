@@ -141,7 +141,29 @@ public sealed class JsonSettingsStore : ISettingsStore
             file.Write(content);
             file.Flush(flushToDisk: true);
         }
-        File.Move(temp, path, overwrite: true);
+        WhenFree(() => File.Move(temp, path, overwrite: true));
+    }
+
+    /// <summary>
+    /// Tries again for two seconds: a virus scanner or the search index may have a file open for a moment, and then
+    /// Windows refuses to replace, move or delete it.
+    /// </summary>
+    public static void WhenFree(Action action)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException and not FileNotFoundException and not DirectoryNotFoundException
+                && waited.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 
     public static void WriteWhole(string path, string content) => WriteWhole(path, Encoding.UTF8.GetBytes(content));

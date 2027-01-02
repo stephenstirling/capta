@@ -208,8 +208,8 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         // The previous backup goes only when the new one is complete.
         var previous = Backup + ".old";
         DeleteFolder(previous);
-        if (Directory.Exists(Backup)) Directory.Move(Backup, previous);
-        Directory.Move(temp, Backup);
+        if (Directory.Exists(Backup)) JsonSettingsStore.WhenFree(() => Directory.Move(Backup, previous));
+        JsonSettingsStore.WhenFree(() => Directory.Move(temp, Backup));
         DeleteFolder(previous);
     }
 
@@ -221,7 +221,7 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         CopyFolder(Path.Combine(Backup, RecentName), temp);
         if (!SameFiles(Path.Combine(Backup, RecentName), temp)) throw new IOException("The copy of Recent captures does not match.");
         DeleteFolder(recent); // from an interrupted move: until "Moved" is written the new Capta never runs
-        Directory.Move(temp, recent);
+        JsonSettingsStore.WhenFree(() => Directory.Move(temp, recent));
 
         var settings = JsonSettingsStore.Read(Path.Combine(Backup, SettingsName));
         JsonSettingsStore.Write(Path.Combine(folder, SettingsName), settings);
@@ -272,10 +272,10 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         return names.All(name => File.ReadAllBytes(Path.Combine(a, name!)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(b, name!))));
     }
 
-    private static void DeleteFolder(string path)
+    private static void DeleteFolder(string path) => JsonSettingsStore.WhenFree(() =>
     {
         if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-    }
+    });
 
     public State? ReadState()
     {

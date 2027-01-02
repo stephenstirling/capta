@@ -265,6 +265,32 @@ public static class Disk {
     [DllImport("virtdisk.dll")] static extern int DetachVirtualDisk(IntPtr handle, uint flags, uint providerFlags);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     static IntPtr handle;
+    // Waits until a file is there and, past the given length, has the text; then ends Capta, or first pulls the disk, at
+    // once. It never locks the file. False when it took too long.
+    public static bool Cut(string path, string text, long from, System.Diagnostics.Process capta, bool pull, int seconds) {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!Has(path, text, from)) {
+            if (watch.Elapsed.TotalSeconds > seconds) return false;
+            System.Threading.Thread.Sleep(1);
+        }
+        if (pull) Pull();
+        if (!capta.HasExited) capta.Kill();
+        capta.WaitForExit();
+        return true;
+    }
+    static bool Has(string path, string text, long from) {
+        if (!System.IO.File.Exists(path)) return false;
+        if (text == null) return true;
+        try {
+            using (var file = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete)) {
+                if (file.Length < from) return false;
+                file.Seek(from, System.IO.SeekOrigin.Begin);
+                return new System.IO.StreamReader(file).ReadToEnd().Contains(text);
+            }
+        }
+        catch (System.IO.IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
     public static void Open(string path) {
         var type = new StorageType { Device = 3, Vendor = new Guid("EC984AEC-A0F9-47e9-901F-71415A66345B") };
         var error = OpenVirtualDisk(ref type, path, 0x00040000, 0, IntPtr.Zero, out handle);
@@ -285,11 +311,11 @@ public static class Disk {
             Test-History "$state\Recent"
         }
         $steps = [ordered]@{
-            'while the backup is written'    = { Test-Path "$new\from-1.1.tmp\Recent\3.png" }
-            'when the backup is complete'    = { Test-Path "$new\from-1.1\backup.json" }
-            'while the history is copied'    = { Test-Path "$new\Recent.tmp\3.png" }
-            'when the settings are written'  = { Test-Path "$new\settings.json" }
-            'right after the move'           = { (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"') }
+            'while the backup is written'    = "$new\from-1.1.tmp\Recent\3.png", $null
+            'when the backup is complete'    = "$new\from-1.1\backup.json", $null
+            'while the history is copied'    = "$new\Recent.tmp\3.png", $null
+            'when the settings are written'  = "$new\settings.json", $null
+            'right after the move'           = "$new\move.json", '"Moved"'
         }
         foreach ($pull in $false, $true) {
             foreach ($step in $steps.Keys) {
@@ -297,25 +323,18 @@ public static class Disk {
                 Remove-ItemProperty $runKey Capta -ErrorAction SilentlyContinue
                 if ($pull) { [Disk]::Open($vhd) }
                 $process = Start-Process $exe -PassThru
-                $until = (Get-Date).AddSeconds(40)
-                while (-not $(try { & $steps[$step] } catch [IO.IOException] { $false })) { if ((Get-Date) -gt $until) { throw "FAILED: never reached: $step" } }
-                if ($pull) { [Disk]::Pull() }
-                if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+                $file, $text = $steps[$step]
+                if (-not [Disk]::Cut($file, $(if ($text) { $text } else { [NullString]::Value }), 0, $process, $pull, 40)) { throw "FAILED: never reached: $step" }
                 if ($pull) { Invoke-DiskPart "select vdisk file=`"$vhd`"", 'attach vdisk'; Wait-For { Test-Path 'V:\' } 'the disk is back' }
                 $left = (Get-ChildItem $new -Name) -join ', '
                 Write-Host "--- $(if ($pull) { 'Disk pulled' } else { 'Capta ended' }) $step. Left: $left"
                 $early = $step -in 'while the backup is written', 'when the backup is complete', 'while the history is copied'
                 Assert (-not ($early -and (Test-Path "$new\settings.json"))) 'it was cut off before everything was copied'
                 Test-OldIntact $step
-                $from = if (Test-Path "$new\capta.log") { @(Get-Content "$new\capta.log").Count } else { 0 }
+                $from = if (Test-Path "$new\capta.log") { (Get-Item "$new\capta.log").Length } else { 0 }
                 $again = Start-Process $exe -PassThru
                 # Ended at once, before it removes the old one, which the next round needs.
-                $until = (Get-Date).AddSeconds(40)
-                while (-not $(try { (Get-Content "$new\capta.log" -ErrorAction Stop | Select-Object -Skip $from) -match 'Move from 1.1: (Moved|Nothing)' } catch { $false })) {
-                    if ((Get-Date) -gt $until) { throw 'FAILED: the next start never finished the move' }
-                    Start-Sleep -Milliseconds 5
-                }
-                $again.Kill(); $again.WaitForExit()
+                if (-not [Disk]::Cut("$new\capta.log", 'Move from 1.1: ', $from, $again, $false, 40)) { throw 'FAILED: the next start never finished the move' }
                 $state_ = Get-Content "$new\move.json" -Raw | ConvertFrom-Json
                 if ($state_.Removing -or $state_.OldRemoved) { throw 'The test was too slow: Capta was already removing the old one' }
                 Assert ($state_.Stage -eq 'Moved') 'the next start finishes the move'
