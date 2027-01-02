@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: ['On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'Preview']
+        case: ['On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'GoBackOn', 'Preview']
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

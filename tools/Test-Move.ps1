@@ -11,11 +11,12 @@
     On, Off, OffInWindows - the old Capta's startup choice, with the whole move, a capture and the backup's end.
     Recording             - the old Capta is recording, so the move must refuse and change nothing.
     PowerLoss             - the move is cut off at each step, by ending Capta and by pulling its disk away, then started again.
-    GoBack                - after the move, Settings' "Go back" returns everything to a newly installed 1.1.x.
+    GoBack, GoBackOn      - after the move, Settings' "Go back" returns everything to a newly installed 1.1.x; with
+                            startup off and on.
     Preview               - Capta Preview runs beside the old Capta and leaves all of it alone. -Program is the preview.
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'Preview')][string]$Case,
+    [Parameter(Mandatory)][ValidateSet('On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'GoBackOn', 'Preview')][string]$Case,
     [Parameter(Mandatory)][string]$Setup,
     [Parameter(Mandatory)][string]$Program,
     [Parameter(Mandatory)][string]$OutputDir
@@ -280,8 +281,7 @@ public static class Disk {
                 $left = (Get-ChildItem $new -Name) -join ', '
                 Write-Host "--- $(if ($pull) { 'Disk pulled' } else { 'Capta ended' }) $step. Left: $left"
                 $early = $step -in 'while the backup is written', 'when the backup is complete', 'while the history is copied'
-                $done = (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"')
-                Assert (-not ($early -and $done)) 'it was cut off before the move was done'
+                Assert (-not ($early -and (Test-Path "$new\settings.json"))) 'it was cut off before everything was copied'
                 Test-OldIntact $step
                 $from = if (Test-Path "$new\capta.log") { @(Get-Content "$new\capta.log").Count } else { 0 }
                 $again = Start-Process $exe -PassThru
@@ -321,10 +321,10 @@ public static class Disk {
 
     foreach ($place in $new, "$new\from-1.1") { Test-Settings $place; Test-History "$place\Recent" }
     $entry = (Get-StartupEntry)
-    if ($Case -eq 'On') { Assert ($entry -eq "`"$exe`" --startup") 'it still starts with Windows' }
+    if ($Case -in 'On', 'GoBackOn') { Assert ($entry -eq "`"$exe`" --startup") 'it still starts with Windows' }
     else { Assert (-not $entry) 'it still does not start with Windows' }
 
-    if ($Case -eq 'GoBack') {
+    if ($Case -like 'GoBack*') {
         [Input]::Press(0x11, 0x10, 0x7C)
         Wait-For { Test-Log "$new\capta.log" '\] Captured \d+x\d+' } 'the new Capta takes a capture'
         Wait-For { (Get-ChildItem "$new\Recent\*.png").Count -eq 3 } 'it is in Recent captures'
@@ -346,11 +346,14 @@ public static class Disk {
         Assert ($wrong.Count -eq 0) "the old Capta has all $($expected.Count) settings and shortcuts $($wrong -join ', ')"
         Test-History "$state\Recent"
         Start-Sleep 5
-        Assert ((Get-ItemProperty $taskKey).State -eq 0) 'it still does not start with Windows'
-        Assert (-not (Get-StartupEntry)) 'nor does the new one'
+        Assert ((Get-ItemProperty $taskKey).State -eq $(if ($Case -eq 'GoBackOn') { 2 } else { 0 })) 'its startup choice is as before'
+        Assert (-not (Get-StartupEntry)) 'the new one does not start with Windows'
         Assert ((Get-ChildItem "$new\before-going-back-*\Recent\*.png").Count -eq 3) 'the captures since the update are kept'
         $old = Get-Process Capta
-        foreach ($switch in '--register', '--startup') { Start-Process $exe $switch -Wait }   # Integra updating it, or a start at sign-in
+        foreach ($switch in '--register', '--startup') {   # Integra updating it, or a start at sign-in
+            $process = Start-Process $exe $switch -PassThru
+            Assert ($process.WaitForExit(20000)) "the new one with $switch ends by itself"
+        }
         Start-Sleep 3
         Assert (-not $old.HasExited -and (Get-AppxPackage StephenStirling.Capta)) 'an update of the new one does not undo it'
         [Input]::Press(0x11, 0x10, 0x7C)
