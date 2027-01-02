@@ -1,7 +1,9 @@
 # Self-signed install, for your own PC
 
-Windows only installs an MSIX package whose signer it trusts. Until Capta's releases are signed through SignPath
-Foundation (see [releasing.md](releasing.md)) or the Store, you can sign a build with a certificate you make
+**From 1.2.0 on you don't need this:** Capta is a plain program ([releasing.md](releasing.md)). This is for testing the
+package, which the Store version still is.
+
+Windows only installs an MSIX package whose signer it trusts. You can sign a build with a certificate you make
 yourself and tell **your own PC** to trust it. This installs a real Release package, the same one the release
 workflow builds, instead of the Developer Mode build you get from Visual Studio.
 
@@ -46,16 +48,6 @@ Build section.
    signs and installs.
 
 The signed bundle and the `.cer` are in `%USERPROFILE%\.stirling-build\capta-selfsigned`, outside the repository.
-
-## Trying a change next to your installed Capta
-
-```powershell
-.\tools\selfsign\Build-Preview.ps1
-```
-
-builds the last commit as **Capta Preview** and names the file to double-click. It has its own settings and Recent
-captures and doesn't start with Windows; the installed Capta isn't touched. While both run, Print Screen goes to
-whichever started last. Exit the preview from its tray icon to give the key back, and uninstall it from the Start menu.
 
 ## Things to know
 

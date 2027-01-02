@@ -53,7 +53,9 @@ if ($PfxPath) {
     Write-Host "== Signing with $($signtool.FullName)"
 
     $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 `
-        -ArgumentList $PfxPath, $env:CAPTA_PFX_PASSWORD
+        -ArgumentList $PfxPath, $env:CAPTA_PFX_PASSWORD, 'EphemeralKeySet'
+    $keyFolder = Join-Path $env:APPDATA 'Microsoft\Crypto\Keys'
+    $keysBefore = @(Get-ChildItem $keyFolder -File -Force -ErrorAction SilentlyContinue | ForEach-Object Name)
     Write-Host "Certificate: $($cert.Subject)  thumbprint $($cert.Thumbprint)"
     if ($cert.NotAfter -lt (Get-Date)) { throw 'The signing certificate has expired.' }
 
@@ -66,6 +68,21 @@ if ($PfxPath) {
             Start-Sleep -Seconds (5 * $try)
         }
         if (-not $signed) { throw "Signing $($file.Name) failed." }
+    }
+
+    # signtool can leave a copy of the key in this user's profile. Remove it: only new ones, and only this certificate's.
+    Add-Type -AssemblyName System.Core
+    function Get-Modulus($rsa) { [BitConverter]::ToString($rsa.ExportParameters($false).Modulus) }
+    $ownModulus = Get-Modulus ([Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert))
+    foreach ($left in Get-ChildItem $keyFolder -File -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keysBefore) {
+        $bytes = [IO.File]::ReadAllBytes($left.FullName)
+        $keyName = [Text.Encoding]::Unicode.GetString($bytes, 44, [BitConverter]::ToInt32($bytes, 8)).TrimEnd([char]0)
+        if (-not [Security.Cryptography.CngKey]::Exists($keyName)) { continue }
+        $key = [Security.Cryptography.CngKey]::Open($keyName)
+        if ($key.AlgorithmGroup.AlgorithmGroup -eq 'RSA' -and (Get-Modulus (New-Object Security.Cryptography.RSACng $key)) -eq $ownModulus) {
+            $key.Delete()
+            Write-Host '== Removed the copy of the key that signtool left'
+        }
     }
 
     # The certificate is self-signed, so Windows reports it as "not trusted". That is expected.

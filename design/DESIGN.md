@@ -140,6 +140,10 @@ Mockup details that are scenery, not UI to build: the grey placeholder windows a
     the after-capture card, with **Leave it** and **Open Windows setting** (`Views/BorderNoticeWindow`). Capta never
     changes that setting, and never shows the card again.
 
+16. **Go back to Capta 1.1.5** (2027-01-02; not in the mockups). While the backup from before 1.2 is there, About in Startup &
+    shortcuts has a row under Version: the title, a muted 12 px line, and a **Go back…** link, like "Open Integra". What
+    follows are Windows' own message boxes, as when the move can't go on (`Services/Mover`).
+
 ## Visual rules
 
 - **Fonts:** Segoe UI Variable Text for UI; Cascadia Mono for sizes, coordinates, hex values and shortcut keys.

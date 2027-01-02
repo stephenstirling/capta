@@ -1,8 +1,8 @@
 name: Nightly release
 
-# Run by hand only (Actions tab, "Run workflow"), after the owner says go: when the version in src/Capta/Package.appxmanifest has no release tag yet (a PR raised it), tag it,
+# Run by hand only (Actions tab, "Run workflow"), after the owner says go: when the version in src/Capta/Capta.csproj has no release tag yet (a PR raised it), tag it,
 # run release.yml on the tag, and publish the release it drafts, so Integra offers the update. Capta's version
-# lives in the manifest, so a release needs that raise; merges without one wait for the next raise.
+# lives there, so a release needs that raise; merges without one wait for the next raise.
 # There is no schedule: releases never happen on their own. A tag pushed with the workflow's own token doesn't start other
 # workflows, so release.yml is started explicitly (workflow_dispatch on the tag).
 on:
@@ -30,10 +30,10 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --tags --force --quiet
-          version=$(grep -oP '<Identity[\s\S]*?Version="\K[0-9]+\.[0-9]+\.[0-9]+' <(tr '\n' ' ' < src/Capta/Package.appxmanifest) | head -n1)
-          if [ -z "$version" ]; then echo "::error::No version in Package.appxmanifest"; exit 1; fi
+          version=$(grep -oP '<Version>\K[0-9]+\.[0-9]+\.[0-9]+(?=</Version>)' src/Capta/Capta.csproj | head -n1)
+          if [ -z "$version" ]; then echo "::error::No version in Capta.csproj"; exit 1; fi
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "v$version is already released; raise the version in Package.appxmanifest to release again."
+            echo "v$version is already released; raise the version in Capta.csproj (and Package.appxmanifest) to release again."
             exit 0
           fi
           echo "Releasing v$version."
@@ -65,10 +65,13 @@ jobs:
           TAG: ${{ steps.next.outputs.tag }}
         run: |
           set -euo pipefail
-          # Only a release that carries the setup program is worth publishing: it is what Integra installs.
-          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '^Capta-Setup-.*\.exe$'; then
-            echo "::error::The $TAG release has no Capta-Setup .exe; left as a draft."
-            exit 1
-          fi
+          # Integra needs all of these.
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for file in "Capta-${TAG#v}-win-x64.zip" SHA256SUMS.txt Capta-signing.cer integra-app.json; do
+            if ! grep -qx "$file" <<< "$assets"; then
+              echo "::error::The $TAG release has no $file; left as a draft."
+              exit 1
+            fi
+          done
           gh release edit "$TAG" --draft=false --latest
           echo "Published $TAG."

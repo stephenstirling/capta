@@ -6,9 +6,8 @@ Tick it off in a copy of this file or an issue. For 1.1.0 the new things are mar
 
 ## Install
 
-- [ ] Build or download the package. Unsigned: `Add-AppxPackage -Register` from a Debug build with Developer Mode on.
-      Signed: `Get-AuthenticodeSignature .\Capta_*_x64_arm64.msixbundle` says `Valid` with SignPath Foundation as the
-      signer, then double-click it (or `Add-AppxPackage`).
+- [ ] Before the release: `tools\Build-Program.ps1 -Preview`, and try it beside your Capta.
+- [ ] The release's zip: `Capta.exe` shows the thumbprint in the README, and starts without an administrator.
 - [ ] Capta starts in the tray and the version in Settings → About is the release version.
 - [ ] Update an installed older build in place (settings and Recent captures survive).
 
@@ -58,7 +57,5 @@ Tick it off in a copy of this file or an issue. For 1.1.0 the new things are mar
 
 ## Release
 
-- [ ] `CHANGELOG.md` and `Package.appxmanifest` agree on the version; **Build** is green on `main`.
-- [ ] Tag from `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`. Review the draft release, add the changelog text and
-      the SignPath attribution line, publish.
+- [ ] Follow [releasing.md](releasing.md).
 - [ ] After publishing, an older installed build finds it with Check for updates.

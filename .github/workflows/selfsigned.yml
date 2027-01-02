@@ -46,20 +46,3 @@ jobs:
         env:
           CI: 'true'
         run: ./tools/selfsign/Build-SelfSigned.ps1 -InstallOnly
-
-      - name: Build the preview
-        shell: pwsh
-        run: ./tools/selfsign/Build-Preview.ps1
-
-      # The same certificate as above, so it is trusted if that step could trust it. Informational for the same reason.
-      - name: Install the preview beside it and start it (informational)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Add-AppxPackage (Get-ChildItem "$env:USERPROFILE\.stirling-build\capta-preview" -Filter *.msixbundle).FullName
-          Get-AppxPackage StephenStirling.Capta* | Format-Table Name, Version, InstallLocation
-          if (@(Get-AppxPackage StephenStirling.Capta*).Count -ne 2) { throw 'The preview did not install beside Capta.' }
-          Start-Process "shell:AppsFolder\$((Get-AppxPackage StephenStirling.Capta.Preview).PackageFamilyName)!App"
-          Start-Sleep 15
-          Get-Content "$env:LOCALAPPDATA\Packages\StephenStirling.Capta.Preview_*\LocalState\capta.log"
-          if (-not (Get-Process Capta -ErrorAction SilentlyContinue)) { throw 'The preview did not keep running.' }

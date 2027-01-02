@@ -9,16 +9,16 @@ Capta needs Windows 11 22H2 or later.
 
 - **Microsoft Store:** the easiest way, with automatic updates. *The Store listing isn't live yet.* This page will
   link to it, and `winget install` will find it, as soon as it is.
-- **Setup program from GitHub (self-signed):** download `Capta-Setup-<version>-x64.exe` from the
-  [Releases](https://github.com/stephenstirling/capta/releases) page and run it. Windows will warn that it comes
-  from an unrecognized publisher (SmartScreen: **More info**, then **Run anyway**), because it isn't signed by a
-  certificate Windows already trusts. Setup adds that release's one-time certificate to your PC's Trusted People
-  store (it asks for administrator approval) and installs Capta for your account. The certificate is made by the
-  build and its private key is discarded, so it can't sign anything else. This is a stopgap until releases are
-  signed through SignPath Foundation (see [Code signing policy](#code-signing-policy)); how to undo it is in
-  [docs/selfsigned-install.md](docs/selfsigned-install.md).
-- **A self-signed package for your own PC:** [docs/selfsigned-install.md](docs/selfsigned-install.md). One script
-  builds the Release package, signs it with a certificate you make, and installs it, with no Developer Mode build.
+- **Integra:** if you use [Integra](https://github.com/stephenstirling/integra), install Capta there. It also keeps it
+  up to date.
+- **Zip from GitHub:** download `Capta-<version>-win-x64.zip` from the
+  [Releases](https://github.com/stephenstirling/capta/releases) page, unzip it into a folder where it can stay, and start
+  `Capta.exe`. Windows may warn about an unrecognized app (SmartScreen: **More info**, then **Run anyway**), because Capta is
+  signed with its own certificate, not a paid one. No administrator is needed, and don't install the certificate or mark it
+  as trusted. To remove Capta, run `Capta.exe --uninstall-cleanup`, then delete the folder (and `%LocalAppData%\Capta` for
+  your settings and recent captures).
+
+  Coming from 1.1? Capta moves everything over by itself, and you can [go back](docs/going-back.md).
 - **Build it yourself:** follow [Build](#build) below. It deploys the package for your own account and needs
   Visual Studio (or the .NET 10 SDK) and Windows' Developer Mode.
 
@@ -114,6 +114,7 @@ GitHub Actions builds and tests every pull request (`.github/workflows/build.yml
 | `src/Capta` | The WinUI 3 app, packaged as MSIX (single-project packaging). |
 | `src/Stirling.Shared` | Brand resources shared with other Stirling apps: theme colors and app icons. |
 | `tests/Capta.Tests` | xUnit tests for the app's pure logic; they compile its source files directly. |
+| `tools/Build-Program.ps1` | Builds the plain program; `-Preview` builds Capta Preview, to try beside your Capta. |
 | `tools/generate_icons.py` | Regenerates the logo/ico set in `src/Stirling.Shared/Assets/<App>`. |
 | `tools/generate_display_p3_icc.py` | Regenerates the Display P3 profile saved PNGs embed. |
 
@@ -134,38 +135,26 @@ GitHub Actions builds and tests every pull request (`.github/workflows/build.yml
 
 - [Privacy policy](docs/privacy.md)
 - [Store submission](docs/store-submission.md): checklist, certification notes and the draft listing
-- [Releasing](docs/releasing.md): cutting a release and code signing with SignPath Foundation
+- [Releasing](docs/releasing.md), and the [signing certificate](docs/signing-certificate.md)
+- [Going back to 1.1.5](docs/going-back.md)
 
 ## Store identity
 
 `Package.appxmanifest` uses a placeholder identity (`StephenStirling.Capta`, `CN=StephenStirling`).
 Before submitting, run **Project → Publish → Associate App with the Store** in Visual Studio.
 
-## Code signing policy
+## Check a download
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+- **Checksum:** `Get-FileHash .\Capta-<version>-win-x64.zip` matches the line in `SHA256SUMS.txt` on the release page.
+- **Built by this repository:** `gh attestation verify .\Capta-<version>-win-x64.zip -R stephenstirling/capta`
+- **Signature:** right-click `Capta.exe` > Properties > Digital Signatures > Details > View Certificate > Details > Thumbprint.
+  Capta's certificate has the thumbprint:
 
-Capta's Windows release packages on the [Releases](https://github.com/stephenstirling/capta/releases) page are signed
-this way. *Status: SignPath Foundation hasn't approved the project yet. Until it has, GitHub releases carry a
-self-signed setup program (`Capta-Setup-<version>-x64.exe`, see [Install](#install)) instead of a package signed by
-SignPath Foundation; the Microsoft Store version (signed by Microsoft) is the other way to install Capta.*
+  *not made yet; it goes here before 1.2.0 ([guide](docs/signing-certificate.md))*
 
-**Team roles**
+  Windows says it isn't trusted. That is expected. Integra compares the thumbprint for you.
 
-| Role | Who |
-| --- | --- |
-| Authors and committers | [Stephen Stirling](https://github.com/stephenstirling) |
-| Reviewers | Stephen Stirling. Every change is built and tested by GitHub Actions on its pull request. |
-| Approvers | Stephen Stirling approves every signing request by hand. |
-
-**How a release is signed.** A version tag (for example `v1.1.0`) starts the public
-[release workflow](.github/workflows/release.yml), which tests the code, builds the package from that tag in GitHub
-Actions and submits it to SignPath. SignPath checks that the package was built from this repository, and the signing
-request waits for the approver. Nothing is signed from a developer's PC, and the signing key never leaves SignPath.
-Details are in [docs/releasing.md](docs/releasing.md).
-
-**Verifying a download.** In PowerShell, `Get-AuthenticodeSignature .\Capta_<version>_x64_arm64.msixbundle` should
-report `Valid`, with `SignPath Foundation` as the signer.
+The Microsoft Store version is a separate package, signed by Microsoft.
 
 **Privacy.** Capta does not collect, store or send personal information; captures stay on your PC. The only network
 request is the optional daily update check in the GitHub download (one request to `api.github.com`), which you can
