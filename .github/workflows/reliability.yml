@@ -1,0 +1,144 @@
+# Temporary: each of three tests ten times on a fresh machine, and once for each way of breaking Capta on purpose.
+name: Reliability
+on:
+  push:
+    branches: [reliability-1.2.0]
+permissions:
+  contents: read
+jobs:
+  program:
+    strategy:
+      fail-fast: false
+      matrix:
+        break: [none, moved-too-early, trusts-half-copies, removes-old-too-early, not-flushed, restores-nothing, forgets-it-went-back, keeps-own-startup, startup-choice-lost, no-button-names]
+    name: build ${{ matrix.break }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: microsoft/setup-msbuild@v3
+      - shell: pwsh
+        run: |
+          python tools/reliability/break.py ${{ matrix.break }}
+          if ($LASTEXITCODE) { throw 'Could not break it.' }
+          ./tools/Build-Program.ps1 -OutputDir "$env:RUNNER_TEMP\program"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'program-${{ matrix.break }}', path: '${{ runner.temp }}/program', retention-days: 3, compression-level: 1 }
+
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        break: [none, register-does-not-move, startup-not-updated, quit-ignored]
+        version: ['1.2.0', '1.2.1']
+    name: release ${{ matrix.break }} ${{ matrix.version }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: microsoft/setup-msbuild@v3
+      - shell: pwsh
+        run: |
+          python tools/reliability/break.py ${{ matrix.break }}
+          if ($LASTEXITCODE) { throw 'Could not break it.' }
+          ./tools/Build-Release.ps1 -Version '${{ matrix.version }}' -OutDir "$env:RUNNER_TEMP\release" -TestCertificate
+          ./tools/New-IntegraManifest.ps1 -Version '${{ matrix.version }}' -Tag 'v${{ matrix.version }}' -Repo stephenstirling/capta -ReleaseDir "$env:RUNNER_TEMP\release" -TestCertificate
+      - uses: actions/upload-artifact@v7
+        with: { name: 'release-${{ matrix.break }}-${{ matrix.version }}', path: '${{ runner.temp }}/release', retention-days: 3, compression-level: 0 }
+
+  move:
+    needs: program
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [PowerLoss, GoBack, GoBackOn]
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        break: [none]
+        include:
+          - { case: PowerLoss, break: moved-too-early }
+          - { case: PowerLoss, break: trusts-half-copies }
+          - { case: PowerLoss, break: removes-old-too-early }
+          - { case: PowerLoss, break: not-flushed }
+          - { case: GoBack, break: restores-nothing }
+          - { case: GoBack, break: forgets-it-went-back }
+          - { case: GoBackOn, break: keeps-own-startup }
+          - { case: GoBack, break: startup-choice-lost }
+          - { case: GoBackOn, break: startup-choice-lost }
+          - { case: GoBack, break: no-button-names }
+    name: ${{ matrix.case }} ${{ matrix.break }} ${{ matrix.try }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: 'program-${{ matrix.break }}', path: Capta-1.2.0 }
+      - shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.1.5 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Capta 1.1.5.' }
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Move.ps1 -Case ${{ matrix.case }} -Setup (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -Program "$pwd\Capta-1.2.0" -OutputDir "$env:RUNNER_TEMP\move"
+          $failed = $LASTEXITCODE -ne 0
+          "RESULT: ${{ matrix.case }} ${{ matrix.break }} ${{ matrix.try }}: $(if ($failed) { 'failed' } else { 'passed' })"
+          if ($failed -eq ('${{ matrix.break }}' -eq 'none')) { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: 'out-${{ matrix.case }}-${{ matrix.break }}-${{ matrix.try }}', path: '${{ runner.temp }}/move' }
+
+  integra:
+    needs: release
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        integra: ['v0.5.18', 'integra-0.6.0', 'integra-0.6.0 change']
+        try: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        break: [none]
+        include:
+          - { integra: 'v0.5.18', break: register-does-not-move }
+          - { integra: 'v0.5.18', break: startup-not-updated }
+          - { integra: 'v0.5.18', break: quit-ignored }
+          - { integra: 'integra-0.6.0', break: register-does-not-move }
+          - { integra: 'integra-0.6.0', break: startup-not-updated }
+          - { integra: 'integra-0.6.0', break: quit-ignored }
+          - { integra: 'integra-0.6.0 change', break: register-does-not-move }
+          - { integra: 'integra-0.6.0 change', break: startup-not-updated }
+          - { integra: 'integra-0.6.0 change', break: quit-ignored }
+    name: Integra ${{ matrix.integra }} ${{ matrix.break }} ${{ matrix.try }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: stephenstirling/integra
+          ref: ${{ startsWith(matrix.integra, 'v') && 'v0.5.18' || 'integra-0.6.0' }}
+          path: integra
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/download-artifact@v7
+        with: { name: 'release-${{ matrix.break }}-1.2.0', path: releases/1.2.0 }
+      - uses: actions/download-artifact@v7
+        with: { name: 'release-${{ matrix.break }}-1.2.1', path: releases/1.2.1 }
+      - shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.1.5 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Capta 1.1.5.' }
+          Move-Item integra ..\integra-source
+          $change = if ('${{ matrix.integra }}' -like '*change') { '-CatalogChange' }
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Integra.ps1 -Integra (Resolve-Path ..\integra-source).Path -Releases "$pwd\releases" -Setup (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName $change
+          $failed = $LASTEXITCODE -ne 0
+          "RESULT: Integra ${{ matrix.integra }} ${{ matrix.break }} ${{ matrix.try }}: $(if ($failed) { 'failed' } else { 'passed' })"
+          if ($failed -eq ('${{ matrix.break }}' -eq 'none')) { exit 1 }
+          exit 0
