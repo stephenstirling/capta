@@ -70,10 +70,16 @@ public partial class App : Application
         Shortcuts.Load();
         _hook = new PrintScreenHook(Dispatcher);
         _hook.Pressed += OnHotkey;
-        _hook.Install();
-        Log.Info("Tray icon and Print Screen hook installed");
+        if (!AppFolders.IsPreview) _hook.Install(); // the preview leaves every key to the user's own Capta
+        Log.Info(AppFolders.IsPreview ? "Preview: tray icon, no shortcuts" : "Tray icon and Print Screen hook installed");
         _ = _history.LoadAsync();
         StartUpdateChecks();
+
+        if (AppFolders.IsPreview)
+        {
+            ShowToolbar();
+            return;
+        }
 
         _ownership = new PrintScreenOwnership();
         _ownership.Changed += owned => Dispatcher.TryEnqueue(() => OnPrintScreenOwnershipChanged(owned));
@@ -138,7 +144,7 @@ public partial class App : Application
     /// </summary>
     private void StartUpdateChecks()
     {
-        if (AboutInfo.IsStoreBuild) return;
+        if (AboutInfo.IsStoreBuild || AppFolders.IsPreview) return;
         _updateTimer = Dispatcher.CreateTimer();
         _updateTimer.Interval = TimeSpan.FromSeconds(45);
         _updateTimer.Tick += async (timer, _) =>
@@ -182,6 +188,11 @@ public partial class App : Application
     public async void CheckForUpdates()
     {
         if (AboutInfo.IsStoreBuild) return;
+        if (AppFolders.IsPreview)
+        {
+            _tray?.ShowInfo("This is a preview", "It doesn't update itself. Your installed Capta does.");
+            return;
+        }
         // Integra installs Capta's updates when it installed Capta, so "Check for updates" asks it rather than GitHub.
         if (IntegraManagement.IsManagedByIntegra() && IntegraManagement.OpenIntegra()) return;
         try
@@ -622,6 +633,10 @@ public partial class App : Application
             Dispatcher.TryEnqueue(QuitForUpdate);
             return;
         }
+        // Already running, and started again quietly (sign-in, or Integra after an update): nothing to show.
+        if (args.Kind == ExtendedActivationKind.Launch
+            && args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs quiet
+            && LaunchSwitches.Has(quiet.Arguments, StartupEntry.Switch)) return;
         Dispatcher.TryEnqueue(ShowToolbar);
     }
 
@@ -651,6 +666,19 @@ public partial class App : Application
     private static readonly TimeSpan QuitHistoryTimeout = TimeSpan.FromSeconds(3);
 
     private bool _quitting;
+
+    private bool _goingBack;
+
+    /// <summary>Settings' "Go back": gives Capta 1.1 its data back, starts it and exits (docs/going-back.md).</summary>
+    public async void GoBack()
+    {
+        if (_goingBack) return;
+        _goingBack = true;
+        await _history.FlushAsync();
+        var exit = await Task.Run(Mover.GoBack);
+        _goingBack = false;
+        if (exit) Quit();
+    }
 
     public void Quit()
     {

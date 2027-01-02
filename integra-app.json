@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "capta",
+  "name": "Capta",
+  "publisher": "Stephen Stirling",
+  "repo": "stephenstirling/capta",
+  "assetPattern": "Capta-*-win-x64.zip",
+  "checksumAsset": "SHA256SUMS.txt",
+  "signerThumbprint": "",
+  "exe": "Capta.exe",
+  "minWindows": "10.0.22621",
+  "arch": "x64",
+  "installDir": "%LocalAppData%\\Programs\\Capta",
+  "dataDir": "%LocalAppData%\\Capta",
+  "stopCommand": "Capta.exe --quit",
+  "registerCommand": "Capta.exe --register",
+  "uninstall": {
+    "stop": true,
+    "removeDirs": [
+      "installDir"
+    ],
+    "keepData": true,
+    "note": "Before the folder goes, run Capta.exe --uninstall-cleanup: it removes the startup entry"
+  }
+}

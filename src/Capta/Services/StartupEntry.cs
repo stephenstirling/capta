@@ -60,7 +60,7 @@ public sealed class StartupEntry(IStartupRegistry registry, string exe, bool isI
     }
 
     private static readonly Lazy<bool> s_thisIsInstalled = new(() =>
-        Environment.ProcessPath is { } path && IsInstalledCopy(path, IntegraManagement.InstalledProgram(), Path.GetTempPath()));
+        !AppFolders.IsPreview && Environment.ProcessPath is { } path && IsInstalledCopy(path, IntegraManagement.InstalledProgram(), Path.GetTempPath()));
 
     public static bool ThisIsInstalledCopy => s_thisIsInstalled.Value;
 
@@ -85,6 +85,7 @@ public sealed class StartupRegistry : IStartupRegistry
             using var key = Registry.CurrentUser.CreateSubKey(RunKey);
             if (value is null) key.DeleteValue(ValueName, throwOnMissingValue: false);
             else key.SetValue(ValueName, value);
+            key.Flush(); // Windows writes the registry to disk later; the move counts on this being there after a power loss
         }
     }
 

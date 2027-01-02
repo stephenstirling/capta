@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   program:
+    strategy:
+      matrix:
+        build: [program, preview]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -24,12 +27,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - uses: microsoft/setup-msbuild@v3
-      - name: Build the plain program
+      - name: Build it
         shell: pwsh
-        run: ./tools/Build-Program.ps1 -OutputDir "$env:RUNNER_TEMP\program"
+        run: ./tools/Build-Program.ps1 -OutputDir "$env:RUNNER_TEMP\program" -Preview:$${{ matrix.build == 'preview' }}
       - uses: actions/upload-artifact@v7
         with:
-          name: capta-program
+          name: capta-${{ matrix.build }}
           path: ${{ runner.temp }}/program
           retention-days: 7
 
@@ -38,14 +41,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: ['On', 'Off', 'OffInWindows', 'Recording']
+        case: ['On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'Preview']
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: capta-program
+          name: ${{ matrix.case == 'Preview' && 'capta-preview' || 'capta-program' }}
           path: Capta-1.2.0
       - name: Move a real Capta 1.1.5
         shell: powershell

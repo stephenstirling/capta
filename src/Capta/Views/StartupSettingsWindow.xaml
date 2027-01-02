@@ -395,6 +395,14 @@
                                     <TextBlock VerticalAlignment="Center" Text="Version" />
                                     <TextBlock x:Name="VersionText" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource CaptaMonoFont}" FontSize="12.5" Foreground="{ThemeResource CaptaFloatingMutedBrush}" />
                                 </Grid>
+                                <!-- Only while the backup from before the move to 1.2 is there (docs/going-back.md). -->
+                                <Grid x:Name="GoBackRow" MinHeight="48" Visibility="Collapsed">
+                                    <StackPanel Margin="0,0,110,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Go back to Capta 1.1.5" />
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource CaptaFloatingMutedBrush}" Text="With the settings and recent captures from before the update" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <HyperlinkButton HorizontalAlignment="Right" Padding="8,4" Click="OnGoBack" Content="Go back…" />
+                                </Grid>
                                 <Grid MinHeight="48">
                                     <TextBlock VerticalAlignment="Center" Text="Copyright" />
                                     <TextBlock x:Name="CopyrightText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="{ThemeResource CaptaFloatingMutedBrush}" />

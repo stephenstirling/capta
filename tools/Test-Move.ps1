@@ -10,9 +10,12 @@
 .PARAMETER Case
     On, Off, OffInWindows - the old Capta's startup choice, with the whole move, a capture and the backup's end.
     Recording             - the old Capta is recording, so the move must refuse and change nothing.
+    PowerLoss             - the move is cut off at each step, by ending Capta and by pulling its disk away, then started again.
+    GoBack                - after the move, Settings' "Go back" returns everything to a newly installed 1.1.x.
+    Preview               - Capta Preview runs beside the old Capta and leaves all of it alone. -Program is the preview.
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('On', 'Off', 'OffInWindows', 'Recording')][string]$Case,
+    [Parameter(Mandatory)][ValidateSet('On', 'Off', 'OffInWindows', 'Recording', 'PowerLoss', 'GoBack', 'Preview')][string]$Case,
     [Parameter(Mandatory)][string]$Setup,
     [Parameter(Mandatory)][string]$Program,
     [Parameter(Mandatory)][string]$OutputDir
@@ -88,11 +91,29 @@ function Get-CaptaWindows {
 }
 function Find-Button([string]$Name) {
     $condition = New-Object Windows.Automation.AndCondition(
-        (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
-        (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))
+        (New-Object Windows.Automation.OrCondition(   # an icon button's tooltip is its help text
+            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::NameProperty, $Name)),
+            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::HelpTextProperty, $Name)))),
+        (New-Object Windows.Automation.OrCondition(
+            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)),
+            (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Hyperlink)))))
     foreach ($window in Get-CaptaWindows) { $found = $window.FindFirst('Descendants', $condition); if ($found) { return $found } }
 }
 function Get-StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).Capta }   # a runner may have no Run key at all
+function Invoke-Button([string]$Name, [int]$Seconds = 15) {
+    $until = (Get-Date).AddSeconds($Seconds)
+    while (-not ($button = Find-Button $Name)) { if ((Get-Date) -gt $until) { throw "FAILED: no button $Name" }; Start-Sleep -Milliseconds 300 }
+    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Write-Host "ok: pressed $Name"
+}
+function Test-Settings([string]$Place) {
+    $json = Get-Content "$Place\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+    $wrong = @($expected.Keys | Where-Object { $json.$_ -cne $expected[$_] -and $_ -notin 'LastUpdateCheck', 'ToolbarMode' })
+    Assert ($wrong.Count -eq 0) "all $($expected.Count) settings and shortcuts are in $Place $($wrong -join ', ')"
+}
+function Test-History([string]$Place) {
+    Assert (-not (Compare-Object $hashes @(Get-Hashes $Place))) "all $($hashes.Count) history files are identical in $Place"
+}
 function Start-Old { Start-Process "shell:AppsFolder\$family!App" }
 function Stop-New { Start-Process $exe '--quit' -Wait; Wait-For { -not (Get-Process Capta -ErrorAction SilentlyContinue) } 'the new Capta quits with --quit' }
 
@@ -159,7 +180,98 @@ try {
     Assert ($expected.Count -gt $wanted.Count) 'the old Capta wrote settings of its own too'
     $hashes = @(Get-Hashes "$state\Recent")
     Assert ((Get-ItemProperty $taskKey).State -eq 2) 'its startup task is on, stored where the new Capta reads it'
-    if ($Case -ne 'On') { Set-ItemProperty $taskKey State $(if ($Case -eq 'Off') { 0 } else { 1 }) -Type DWord }
+    if ($Case -in 'Off', 'OffInWindows', 'GoBack') { Set-ItemProperty $taskKey State $(if ($Case -eq 'OffInWindows') { 1 } else { 0 }) -Type DWord }
+
+    if ($Case -eq 'Preview') {
+        $run = Get-StartupEntry
+        Start-Old
+        Wait-For { @(Select-String 'Loaded 2 recent captures' "$state\capta.log").Count -ge 1 } 'the old Capta runs'
+        $old = Get-Process Capta
+        $own = "$env:LOCALAPPDATA\Capta Preview"
+        Start-Process "$Program\CaptaPreview.exe"
+        Wait-For { Test-Log "$own\capta.log" 'Preview: tray icon, no shortcuts' } 'the preview starts'
+        Start-Sleep 5
+        Save-Screen 'preview'
+        Assert ((Get-Process CaptaPreview) -and -not $old.HasExited) 'both are running'
+        $before = @(Select-String '\] Captured \d+x\d+' "$state\capta.log").Count
+        [Input]::Press(0x11, 0x10, 0x7C)   # the old Capta's own shortcut for a full-screen capture
+        Wait-For { @(Select-String '\] Captured \d+x\d+' "$state\capta.log").Count -eq $before + 1 } 'a shortcut still goes to the old Capta'
+        Start-Sleep 2
+        Assert (-not (Test-Log "$own\capta.log" 'Captured|Hotkey')) 'and not to the preview'
+        foreach ($switch in '--register', '--startup') { Start-Process "$Program\CaptaPreview.exe" $switch; Start-Sleep 2 }
+        Assert (-not (Test-Path $new)) 'the preview does not use the folder of the real Capta'
+        Assert ((Get-StartupEntry) -eq $run) 'nor its startup entry'
+        Assert ((Get-ItemProperty $taskKey).State -eq 2) 'nor the startup task'
+        Assert (Get-AppxPackage StephenStirling.Capta) 'nor does it move or remove the old Capta'
+        $values = Get-OldValues
+        Assert (@($wanted.Keys | Where-Object { $values[$_] -cne $wanted[$_] }).Count -eq 0) 'the settings of the old Capta are as they were'
+        Assert (-not (Select-String '\[ERROR\]' "$own\capta.log")) 'no errors in its log'
+        Start-Process "$Program\CaptaPreview.exe" '--quit' -Wait
+        Wait-For { -not (Get-Process CaptaPreview -ErrorAction SilentlyContinue) } 'the preview quits'
+        Assert (-not $old.HasExited) 'the old Capta keeps running'
+        return
+    }
+
+    if ($Case -eq 'PowerLoss') {
+        # More history, so that the steps take long enough to be hit, and a disk for the new Capta's folder that can be
+        # pulled away with what Windows had not written to it yet, which is what a power loss does.
+        $bytes = New-Object byte[] 60MB
+        foreach ($i in 1..6) { (New-Object Random $i).NextBytes($bytes); [IO.File]::WriteAllBytes("$state\Recent\$i.png", $bytes) }
+        $hashes = @(Get-Hashes "$state\Recent")
+        $vhd = "$env:RUNNER_TEMP\capta.vhdx"
+        function Invoke-DiskPart([string[]]$Lines) {
+            [IO.File]::WriteAllLines("$env:RUNNER_TEMP\disk.txt", $Lines)
+            $said = diskpart /s "$env:RUNNER_TEMP\disk.txt"
+            if ($LASTEXITCODE) { throw "diskpart: $said" }
+        }
+        Invoke-DiskPart "create vdisk file=`"$vhd`" maximum=4000 type=expandable", "select vdisk file=`"$vhd`"", 'attach vdisk', 'create partition primary', 'format fs=ntfs quick', 'assign letter=V'
+        cmd /c mklink /J "$new" 'V:\' | Out-Null
+        function Test-OldIntact([string]$When) {
+            $values = Get-OldValues
+            Assert (Get-AppxPackage StephenStirling.Capta) "$When, the old Capta is still installed"
+            Assert (@($expected.Keys | Where-Object { $values[$_] -cne $expected[$_] }).Count -eq 0) '  with its settings'
+            Test-History "$state\Recent"
+        }
+        $steps = [ordered]@{
+            'while the backup is written'    = { Test-Path "$new\from-1.1.tmp\Recent\3.png" }
+            'when the backup is complete'    = { Test-Path "$new\from-1.1\backup.json" }
+            'while the history is copied'    = { Test-Path "$new\Recent.tmp\3.png" }
+            'when the settings are written'  = { Test-Path "$new\settings.json" }
+            'right after the move'           = { (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"') }
+        }
+        foreach ($pull in $false, $true) {
+            foreach ($step in $steps.Keys) {
+                Get-ChildItem $new -Force -Exclude 'System Volume Information', '$RECYCLE.BIN' | Remove-Item -Recurse -Force
+                Remove-ItemProperty $runKey Capta -ErrorAction SilentlyContinue
+                $process = Start-Process $exe -PassThru
+                $until = (Get-Date).AddSeconds(40)
+                while (-not $(try { & $steps[$step] } catch [IO.IOException] { $false })) { if ((Get-Date) -gt $until) { throw "FAILED: never reached: $step" } }
+                if ($pull) { Invoke-DiskPart "select vdisk file=`"$vhd`"", 'detach vdisk' }
+                if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+                if ($pull) { Invoke-DiskPart "select vdisk file=`"$vhd`"", 'attach vdisk'; Wait-For { Test-Path 'V:\' } 'the disk is back' }
+                $left = (Get-ChildItem $new -Name) -join ', '
+                Write-Host "--- $(if ($pull) { 'Disk pulled' } else { 'Capta ended' }) $step. Left: $left"
+                Test-OldIntact $step
+                $from = if (Test-Path "$new\capta.log") { @(Get-Content "$new\capta.log").Count } else { 0 }
+                $again = Start-Process $exe -PassThru
+                Wait-For { (Test-Path "$new\move.json") -and [IO.File]::ReadAllText("$new\move.json").Contains('"Moved"') -and (Get-Content "$new\capta.log" | Select-Object -Skip $from | Select-String 'Move from 1.1: ') } 'the next start finishes the move'
+                $again.Kill(); $again.WaitForExit()   # before it removes the old one, which the next round needs
+                foreach ($place in $new, "$new\from-1.1") { Test-Settings $place; Test-History "$place\Recent" }
+                Assert ((Get-StartupEntry) -eq "`"$exe`" --startup") 'and it starts with Windows, as before'
+            }
+        }
+        # Cut off while the old one is being removed: Windows may or may not finish that.
+        $process = Start-Process $exe -PassThru
+        Wait-For { (Get-Content "$new\capta.log" | Select-Object -Last 8 | Select-String 'Tray icon') } 'it starts'
+        Start-Sleep -Milliseconds 900
+        $process.Kill(); $process.WaitForExit()
+        Write-Host "The old package is $(if (Get-AppxPackage StephenStirling.Capta) { 'still there' } else { 'gone' })"
+        Start-Process $exe
+        Wait-For { (Get-Content "$new\move.json" -Raw | ConvertFrom-Json).OldRemoved } 'the next start finishes removing the old Capta' 90
+        Assert (-not (Get-AppxPackage StephenStirling.Capta)) 'the old package is gone'
+        Test-Settings "$new\from-1.1"; Test-History "$new\from-1.1\Recent"
+        return
+    }
 
     # Running again, with those settings: the new Capta must close it by itself.
     Start-Old
@@ -176,16 +288,44 @@ try {
     Assert (Test-Log "$new\capta.log" 'Loaded 2 recent captures') 'it opens both Recent captures'
     Assert (Test-Log "$new\capta.log" 'Tray icon and Print Screen hook installed') 'its tray icon and Print Screen work'
 
-    foreach ($place in $new, "$new\from-1.1") {
-        $json = Get-Content "$place\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-        $wrong = @($expected.Keys | Where-Object { $json.$_ -cne $expected[$_] -and $_ -notin 'LastUpdateCheck', 'ToolbarMode' })
-        Assert ($wrong.Count -eq 0) "all $($expected.Count) settings and shortcuts are in $place $($wrong -join ', ')"
-        $files = @(Get-Hashes "$place\Recent")
-        Assert (-not (Compare-Object $hashes $files)) "all $($hashes.Count) history files are identical in $place\Recent"
-    }
+    foreach ($place in $new, "$new\from-1.1") { Test-Settings $place; Test-History "$place\Recent" }
     $entry = (Get-StartupEntry)
     if ($Case -eq 'On') { Assert ($entry -eq "`"$exe`" --startup") 'it still starts with Windows' }
     else { Assert (-not $entry) 'it still does not start with Windows' }
+
+    if ($Case -eq 'GoBack') {
+        [Input]::Press(0x11, 0x10, 0x7C)
+        Wait-For { Test-Log "$new\capta.log" '\] Captured \d+x\d+' } 'the new Capta takes a capture'
+        Wait-For { (Get-ChildItem "$new\Recent\*.png").Count -eq 3 } 'it is in Recent captures'
+        Start-Process $exe   # shows the toolbar, which has the Settings button
+        Invoke-Button 'Startup & shortcuts'
+        Invoke-Button "Go back$([char]0x2026)"
+        Start-Sleep 2; Save-Screen 'go-back-first'
+        Invoke-Button 'No'   # 1.1.5 isn't installed: it offers the page
+        Assert (Get-Process Capta) 'the new Capta goes on'
+        $process = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+        Assert ($process.ExitCode -eq 0) 'the old setup installs beside it'
+        Invoke-Button "Go back$([char]0x2026)"
+        Start-Sleep 2; Save-Screen 'go-back'
+        Invoke-Button 'Yes'
+        Wait-For { Test-Log "$state\capta.log" 'Loaded 2 recent captures' } 'the old Capta runs, with its Recent captures' 60
+        Wait-For { -not (Get-Process Capta | Where-Object Path -eq $exe) } 'the new one has quit'
+        $values = Get-OldValues
+        $wrong = @($expected.Keys | Where-Object { $values[$_] -cne $expected[$_] -and $_ -notin 'LastUpdateCheck', 'ToolbarMode' })
+        Assert ($wrong.Count -eq 0) "the old Capta has all $($expected.Count) settings and shortcuts $($wrong -join ', ')"
+        Test-History "$state\Recent"
+        Start-Sleep 5
+        Assert ((Get-ItemProperty $taskKey).State -eq 0) 'it still does not start with Windows'
+        Assert (-not (Get-StartupEntry)) 'nor does the new one'
+        Assert ((Get-ChildItem "$new\before-going-back-*\Recent\*.png").Count -eq 3) 'the captures since the update are kept'
+        $old = Get-Process Capta
+        foreach ($switch in '--register', '--startup') { Start-Process $exe $switch -Wait }   # Integra updating it, or a start at sign-in
+        Start-Sleep 3
+        Assert (-not $old.HasExited -and (Get-AppxPackage StephenStirling.Capta)) 'an update of the new one does not undo it'
+        [Input]::Press(0x11, 0x10, 0x7C)
+        Wait-For { Test-Log "$state\capta.log" '\] Captured \d+x\d+' } 'the old Capta captures with its own shortcut'
+        return
+    }
 
     # A capture with the moved shortcut, Ctrl+Shift+F13 in place of Shift+PrtSc (software may press F13, not F9). The
     # runner's Windows refuses a capture without its border, so the card about that must appear, once.
