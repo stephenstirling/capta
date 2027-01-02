@@ -72,6 +72,7 @@ public static partial class Mover
         {
             if (OldCaptaPackage.Find() is not { } old)
             {
+                Log.Info("Go back to 1.1: it isn't installed");
                 if (Ask("First install Capta 1.1.5:\n\n1. On the page that opens, download Capta-Setup-1.1.5-x64.exe and run it. It asks for an administrator.\n2. Then choose Go back here again.\n\nOpen the page now?"))
                     Process.Start(new ProcessStartInfo(OldRelease) { UseShellExecute = true })?.Dispose();
                 return false;

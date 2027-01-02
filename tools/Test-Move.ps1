@@ -111,6 +111,23 @@ function Invoke-Button([string]$Name, [int]$Seconds = 15) {
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Write-Host "ok: pressed $Name"
 }
+function Invoke-MessageBox([string]$Text, [string]$Button) {
+    # Windows' own message box: the right one, and it has to go. Its buttons only take a click while it is in front.
+    $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+    $find = { foreach ($window in Get-CaptaWindows) { if ($window.Current.ClassName -eq '#32770') { return $window }; $box = $window.FindFirst('Children', $condition); if ($box) { return $box } } }
+    Wait-For { & $find } 'a message box opens'
+    $said = @((& $find).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' '
+    Assert ($said.Contains($Text)) "it says '$Text' ($($said -replace '\s+', ' '))"
+    $presses = 0
+    $until = (Get-Date).AddSeconds(15)
+    while ($box = & $find) {
+        if ((Get-Date) -gt $until) { throw "FAILED: the message box did not close with $Button" }
+        $presses++
+        try { $box.SetFocus(); (Find-Button $Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { }   # it may just have gone
+        Start-Sleep -Milliseconds 500
+    }
+    Write-Host "ok: $Button closes it (presses: $presses)"
+}
 function Test-Settings([string]$Place) {
     $json = Get-Content "$Place\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
     $wrong = @($expected.Keys | Where-Object { $json.$_ -cne $expected[$_] -and $_ -notin 'LastUpdateCheck', 'ToolbarMode' })
@@ -332,13 +349,13 @@ public static class Disk {
         Invoke-Button 'Startup & shortcuts'
         Invoke-Button "Go back$([char]0x2026)"
         Start-Sleep 2; Save-Screen 'go-back-first'
-        Invoke-Button 'No'   # 1.1.5 isn't installed: it offers the page
+        Invoke-MessageBox 'First install Capta 1.1.5' 'No'   # it offers the page
         Assert (Get-Process Capta) 'the new Capta goes on'
         $process = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
         Assert ($process.ExitCode -eq 0) 'the old setup installs beside it'
         Invoke-Button "Go back$([char]0x2026)"
         Start-Sleep 2; Save-Screen 'go-back'
-        Invoke-Button 'Yes'
+        Invoke-MessageBox 'Go back to Capta 1.1?' 'Yes'
         Wait-For { Test-Log "$state\capta.log" 'Loaded 2 recent captures' } 'the old Capta runs, with its Recent captures' 60
         Wait-For { -not (Get-Process Capta | Where-Object Path -eq $exe) } 'the new one has quit'
         $values = Get-OldValues
