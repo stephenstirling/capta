@@ -17,6 +17,9 @@ public sealed partial class OldCaptaPackage : IOldCapta
     private static readonly TimeSpan QuitTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan RemoveTimeout = TimeSpan.FromSeconds(60);
 
+    private const string StartupTaskKey =
+        @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\" + FamilyName + @"\" + StartupTaskService.TaskId;
+
     private readonly Package _package;
     private readonly string _localState = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", FamilyName, "LocalState");
@@ -34,8 +37,12 @@ public sealed partial class OldCaptaPackage : IOldCapta
 
     public string RecentFolder => Path.Combine(_localState, "Recent");
 
-    public IReadOnlyDictionary<string, object> ReadSettings() =>
-        ApplicationDataManager.CreateForPackageFamily(FamilyName).LocalSettings.Values.ToDictionary(v => v.Key, v => v.Value);
+    /// <summary>Closed at once: while this process holds the old settings file, Windows can't install 1.1 again (0x80073CF6).</summary>
+    public IReadOnlyDictionary<string, object> ReadSettings()
+    {
+        using var data = ApplicationDataManager.CreateForPackageFamily(FamilyName);
+        return data.LocalSettings.Values.ToDictionary(v => v.Key, v => v.Value);
+    }
 
     /// <summary>
     /// Windows lets only the package itself ask about its startup task, so this reads where Windows keeps it: 2 is on and
@@ -44,8 +51,7 @@ public sealed partial class OldCaptaPackage : IOldCapta
     /// </summary>
     public bool StartsWithWindows()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(
-            @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\" + FamilyName + @"\" + StartupTaskService.TaskId);
+        using var key = Registry.CurrentUser.OpenSubKey(StartupTaskKey);
         return key?.GetValue("State") is not int state || state is 2 or 4;
     }
 
@@ -83,6 +89,27 @@ public sealed partial class OldCaptaPackage : IOldCapta
             Thread.Sleep(200);
         }
     }
+
+    public void Restore(IReadOnlyDictionary<string, object> settings, string recentFolder, bool startWithWindows)
+    {
+        using (var data = ApplicationDataManager.CreateForPackageFamily(FamilyName))
+        {
+            var values = data.LocalSettings.Values;
+            values.Clear();
+            foreach (var (key, value) in settings) values[key] = value;
+        }
+
+        Directory.CreateDirectory(RecentFolder);
+        foreach (var file in Directory.EnumerateFiles(RecentFolder).ToList()) File.Delete(file);
+        foreach (var file in Directory.EnumerateFiles(recentFolder)) File.Copy(file, Path.Combine(RecentFolder, Path.GetFileName(file)));
+
+        // Only a choice that differs, so an untouched startup task (on) stays as Windows made it. 0 is off, and Capta may turn it on.
+        if (StartsWithWindows() == startWithWindows) return;
+        using var task = Registry.CurrentUser.CreateSubKey(StartupTaskKey);
+        task.SetValue("State", startWithWindows ? 2 : 0, RegistryValueKind.DWord);
+    }
+
+    public static void Start() => Activate(FamilyName + "!App", "");
 
     private bool IsRunning()
     {

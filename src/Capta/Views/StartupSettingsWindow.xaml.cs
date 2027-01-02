@@ -66,7 +66,7 @@ public sealed partial class StartupSettingsWindow : Window
         Shortcuts.Changed += BuildShortcutRows;
         BuildShortcutRows();
 
-        VersionText.Text = AboutInfo.Version;
+        VersionText.Text = AppFolders.IsPreview ? $"{AboutInfo.Version} preview" : AboutInfo.Version;
         CopyrightText.Text = AboutInfo.Copyright;
         LicenseLink.Content = AboutInfo.License;
         ShowUpdateSource();
@@ -84,7 +84,10 @@ public sealed partial class StartupSettingsWindow : Window
         IntegraUpdates.Visibility = integra ? Visibility.Visible : Visibility.Collapsed;
         OpenIntegraLink.Visibility = integra && IntegraManagement.IntegraExePath() is not null ? Visibility.Visible : Visibility.Collapsed;
         WebsiteUpdates.Visibility = store || integra ? Visibility.Collapsed : Visibility.Visible;
+        GoBackRow.Visibility = Mover.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    private void OnGoBack(object sender, RoutedEventArgs e) => _app.GoBack();
 
     private void OnOpenIntegra(object sender, RoutedEventArgs e) => IntegraManagement.OpenIntegra();
 

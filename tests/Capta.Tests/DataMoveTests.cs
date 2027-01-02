@@ -106,6 +106,23 @@ public sealed class DataMoveTests : IDisposable
     }
 
     [Fact]
+    public void A_removal_cut_off_by_a_power_loss_never_damages_the_backup()
+    {
+        Move.Run(_old, Now, out _);
+        _old.OnRemove = () =>
+        {
+            _old.Settings.Clear();
+            File.Delete(Path.Combine(_old.RecentFolder, "1.png"));
+            throw new PowerLossException();
+        };
+        Assert.Throws<PowerLossException>(() => Move.RemoveOld(_old, Now));
+        _old.OnRemove = null;
+        Assert.True(Move.RemoveOld(_old, Now));
+        Assert.Equal(7, JsonSettingsStore.Read(At("from-1.1", "settings.json")).Count);
+        Assert.True(File.Exists(At("from-1.1", "Recent", "1.png")));
+    }
+
+    [Fact]
     public void A_1_1_installed_again_later_is_left_alone()
     {
         Move.Run(_old, Now, out _);
@@ -210,6 +227,71 @@ public sealed class DataMoveTests : IDisposable
         Assert.False(Move.RemoveOld(_old, Now));
     }
 
+    [Fact]
+    public void Going_back_gives_the_old_Capta_its_data_and_keeps_the_new_ones()
+    {
+        var settings = new Dictionary<string, object>(_old.Settings);
+        _old.Startup = false;
+        Move.Run(_old, Now, out _);
+        Move.RemoveOld(_old, Now);
+        // Used since: another setting, another capture. Then a fresh 1.1.5 is installed.
+        new JsonSettingsStore(At("settings.json")).Set("AutoCopy", true);
+        File.WriteAllText(At("Recent", "4.png"), "since the update");
+        _old.Reinstall();
+        _startup = null;
+
+        Assert.True(Move.CanGoBack);
+        Assert.Equal(CloseResult.Closed, Move.GoBack(_old, Now));
+        Assert.Equal(settings, _old.Settings);
+        Assert.Equal(["1.png", "2.png", "index.json"], Directory.GetFiles(_old.RecentFolder).Select(Path.GetFileName).Order());
+        Assert.False(_old.Startup);
+        Assert.False(_startup); // the new Capta no longer starts with Windows
+        var kept = Assert.Single(Directory.GetDirectories(New, "before-going-back-*"));
+        Assert.True(File.Exists(Path.Combine(kept, "Recent", "4.png")));
+        Assert.Equal(true, JsonSettingsStore.Read(Path.Combine(kept, "settings.json"))["AutoCopy"]);
+        Assert.False(Move.CanGoBack);
+    }
+
+    [Fact]
+    public void After_going_back_only_the_user_starts_another_move()
+    {
+        Move.Run(_old, Now, out _);
+        Move.RemoveOld(_old, Now);
+        _old.Reinstall();
+        Move.GoBack(_old, Now);
+        Assert.True(Move.WentBack);
+        Assert.False(Move.IsDue(oldInstalled: true)); // Integra updating the new Capta must not undo it
+        Assert.False(Move.RemoveOld(_old, Now));
+        _old.Settings["AutoCopy"] = true;
+        Assert.Equal(MoveOutcome.Moved, Move.Run(_old, Now, out _)); // opened by the user
+        Assert.Equal(true, new JsonSettingsStore(At("settings.json")).Get("AutoCopy"));
+    }
+
+    [Fact]
+    public void A_busy_old_Capta_stops_going_back_and_nothing_changes()
+    {
+        Move.Run(_old, Now, out _);
+        Move.RemoveOld(_old, Now);
+        _old.Reinstall();
+        _old.CloseResult = CloseResult.Recording;
+        Assert.Equal(CloseResult.Recording, Move.GoBack(_old, Now));
+        Assert.Empty(_old.Settings);
+        Assert.True(Move.CanGoBack);
+        Assert.Empty(Directory.GetDirectories(New, "before-going-back-*"));
+    }
+
+    [Fact]
+    public void A_move_is_due_only_while_an_old_Capta_waits_for_it()
+    {
+        Assert.False(Move.IsDue(oldInstalled: false));
+        Assert.True(Move.IsDue(oldInstalled: true));
+        Move.Run(_old, Now, out _);
+        Assert.True(Move.IsDue(oldInstalled: true)); // moved, not removed yet
+        Move.RemoveOld(_old, Now);
+        Assert.False(Move.IsDue(oldInstalled: true)); // installed again later by the user
+        Assert.False(Move.CanGoBack && Move.WentBack);
+    }
+
     private sealed class PowerLossException : Exception;
 
     private sealed class FakeOldCapta : IOldCapta
@@ -246,5 +328,21 @@ public sealed class DataMoveTests : IDisposable
         public bool StartsWithWindows() { Step(); return Startup; }
         public CloseResult Close() { Step(); return CloseResult; }
         public void Remove() { OnRemove?.Invoke(); Removed = true; }
+
+        public void Restore(IReadOnlyDictionary<string, object> settings, string recentFolder, bool startWithWindows)
+        {
+            Settings.Clear();
+            foreach (var (key, value) in settings) Settings[key] = value;
+            foreach (var file in Directory.GetFiles(recentFolder)) File.Copy(file, Path.Combine(RecentFolder, Path.GetFileName(file)));
+            Startup = startWithWindows;
+        }
+
+        /// <summary>As setup leaves it: no settings, no captures, starting with Windows.</summary>
+        public void Reinstall()
+        {
+            Settings.Clear();
+            foreach (var file in Directory.GetFiles(RecentFolder)) File.Delete(file);
+            (Startup, Removed) = (true, false);
+        }
     }
 }

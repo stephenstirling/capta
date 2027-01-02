@@ -10,7 +10,7 @@ namespace Capta;
 /// </summary>
 public static class Program
 {
-    private const string InstanceKey = "Capta.Main";
+    private static string InstanceKey => Capta.Services.AppFolders.IsPreview ? "CaptaPreview.Main" : "Capta.Main";
 
     [STAThread]
     private static int Main(string[] args)
@@ -27,6 +27,7 @@ public static class Program
             if (args.Any(a => Capta.Services.LaunchSwitches.Has(a, Capta.Services.LaunchSwitches.Register)))
             {
                 Capta.Services.StartupEntry.Current.PointHere();
+                Capta.Services.Mover.StartIfDue();
                 return 0;
             }
             if (args.Any(a => Capta.Services.LaunchSwitches.Has(a, Capta.Services.LaunchSwitches.UninstallCleanup)))
@@ -42,7 +43,7 @@ public static class Program
             Capta.Services.Log.Info(quit ? "Quit requested; handed to the running instance, or nothing was running" : "Redirected activation to the running instance");
             return 0;
         }
-        if (!Capta.Services.Mover.BeforeStart()) return 1;
+        if (!Capta.Services.Mover.BeforeStart(atSignIn: args.Contains(Capta.Services.StartupEntry.Switch))) return 1;
 
         Application.Start(p =>
         {

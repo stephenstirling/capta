@@ -22,7 +22,7 @@ public sealed class TrayIconService : IDisposable
 
         _icon = new TaskbarIcon
         {
-            ToolTipText = "Capta",
+            ToolTipText = AppFolders.AppName,
             IconSource = new BitmapImage(new Uri("ms-appx:///Assets/Tray.ico")),
             NoLeftClickDelay = true,
             LeftClickCommand = new RelayCommand(_app.ShowTrayFlyout),

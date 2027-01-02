@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- **No administrator and no certificate any more.** Capta is now a plain signed program. Windows no longer has to trust a
+  certificate for it, and installing or updating it asks for nothing.
+- **Everything moves over by itself:** settings, shortcuts, recent captures and whether Capta starts with Windows. The old Capta
+  is removed once the new one runs. If you're recording, or have markup you haven't kept, Capta says so and waits.
+- **You can go back.** A backup stays for at least two weeks, and Settings has **Go back to Capta 1.1.5**.
+- **The yellow border is explained.** When Windows draws one around captures, Capta says so once, with a button that opens
+  the Windows setting.
+
 ## 1.1.5
 
 - **Save As always starts on PNG,** whatever the HDR setting and whatever you picked last time. JPEG XR is the second

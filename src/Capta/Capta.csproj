@@ -22,6 +22,14 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <Version>1.2.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- "Capta Preview", to try beside the real one: everything it must leave alone follows from this name (AppFolders.IsPreview). -->
+  <PropertyGroup Condition="'$(CaptaPreview)' == 'true'">
+    <AssemblyName>CaptaPreview</AssemblyName>
+    <AssemblyTitle>Capta Preview</AssemblyTitle>
+    <Product>Capta Preview</Product>
   </PropertyGroup>
 
   <Import Project="..\Stirling.Shared\build\Stirling.Shared.AppIcons.targets" />

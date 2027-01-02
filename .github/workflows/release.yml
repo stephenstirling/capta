@@ -1,20 +1,15 @@
-# Builds the Release package from a version tag and, once the project is approved for SignPath Foundation's
-# free code signing, signs it and attaches it to the draft release. See docs/releasing.md.
-#
-# What always runs: the unit tests, then the MSIX bundle (x64 + ARM64) the way docs/store-submission.md
-# builds it, uploaded as an unsigned artifact. What runs only after SignPath approval: the `sign` job, which
-# needs the repository settings listed in docs/releasing.md. The unsigned bundle can't be installed (Windows
-# refuses unsigned packages), so it is never attached to a release. The `installer` job builds a self-signed
-# Capta-Setup .exe for everyone else in the meantime.
-name: Release package
+# Builds the release from a version tag: Capta-<version>-win-x64.zip, signed with Capta's own certificate, its checksums,
+# the public certificate and integra-app.json, as a DRAFT release. nightly-release.yml tags and publishes. See docs/releasing.md.
+# On a pull request, or started by hand on a branch, it does the same and publishes nothing; a pull request never sees the
+# signing key and signs with a throwaway certificate.
+name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
   pull_request:
-    # Builds (never signs) when this file changes, so a broken release workflow shows up on its PR.
-    paths: ['.github/workflows/release.yml', 'installer/**', 'tools/selfsign/**']
+    paths: ['.github/workflows/release.yml', 'tools/Build-*.ps1', 'tools/New-*.ps1', 'integra-app.json', 'CHANGELOG.md', 'src/Capta/Capta.csproj']
 
 permissions:
   contents: read
@@ -23,218 +18,150 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
-  package:
+  program:
     runs-on: windows-latest
-    timeout-minutes: 45
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    timeout-minutes: 30
+    permissions:
+      contents: write        # the draft release (tags only)
+      id-token: write        # build-provenance attestation
+      attestations: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DIR: ${{ github.workspace }}\out
+      TAGGED: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # for the "is on main" check
+
+      - name: Work out the version
+        id: ver
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [xml]$project = Get-Content src/Capta/Capta.csproj -Raw
+          $version = "$($project.Project.PropertyGroup.Version)".Trim()
+          [xml]$manifest = Get-Content src/Capta/Package.appxmanifest -Raw
+          if ($env:TAGGED -eq 'true') {
+            if ($env:TAG -ne "v$version") { throw "The tag is $env:TAG but Capta.csproj says $version." }
+            if (-not $manifest.Package.Identity.Version.StartsWith("$version.")) { throw "Package.appxmanifest says $($manifest.Package.Identity.Version), not $version." }
+            git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+            if ($LASTEXITCODE -ne 0) { throw 'This tag is not on main.' }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-
       - uses: microsoft/setup-msbuild@v3
 
       - name: Test
         run: dotnet test tests/Capta.Tests/Capta.Tests.csproj -c Release -p:Platform=x64
 
-      # A package signed by SignPath Foundation must name SignPath Foundation's certificate subject as its
-      # publisher. Set the repository variable SIGNPATH_PUBLISHER (see docs/releasing.md) and the manifest is
-      # updated for this build only; nothing is committed.
-      - name: Set the package publisher (SignPath builds)
-        if: ${{ vars.SIGNPATH_PUBLISHER != '' }}
-        shell: pwsh
+      - name: Build, sign and zip
+        id: build
         env:
-          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          PFX_BASE64: ${{ secrets.CAPTA_SIGNING_PFX_BASE64 }}
+          CAPTA_PFX_PASSWORD: ${{ secrets.CAPTA_SIGNING_PFX_PASSWORD }}
         run: |
-          $path = 'src/Capta/Package.appxmanifest'
-          $xml = Get-Content $path -Raw
-          $updated = $xml -replace '(<Identity[^>]*?Publisher=")[^"]*(")', "`${1}$env:PUBLISHER`${2}"
-          if ($updated -eq $xml) { throw 'Could not find the Publisher attribute in Package.appxmanifest.' }
-          Set-Content $path $updated -Encoding utf8
+          $test = -not $env:PFX_BASE64 -or -not $env:CAPTA_PFX_PASSWORD
+          if ($test -and $env:TAGGED -eq 'true') {
+            throw 'The signing secrets are missing: CAPTA_SIGNING_PFX_BASE64 and CAPTA_SIGNING_PFX_PASSWORD (docs/signing-certificate.md).'
+          }
+          "test=$($test.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          if ($test) { ./tools/Build-Release.ps1 -Version $env:VERSION -OutDir $env:DIR -TestCertificate; return }
+          $pfx = Join-Path $env:RUNNER_TEMP 'capta-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64.Trim()))
+          ./tools/Build-Release.ps1 -Version $env:VERSION -OutDir $env:DIR -PfxPath $pfx
 
-      - name: Build the MSIX bundle (Release, x64 + ARM64, unsigned)
+      - name: Remove the signing key from the runner
+        if: always()
+        run: Remove-Item (Join-Path $env:RUNNER_TEMP 'capta-signing.pfx') -Force -ErrorAction SilentlyContinue
+
+      - name: Check integra-app.json and the README against the build
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          TEST: ${{ steps.build.outputs.test }}
+        run: |
+          ./tools/New-IntegraManifest.ps1 -Version $env:VERSION -Tag "v$env:VERSION" -Repo $env:GITHUB_REPOSITORY -ReleaseDir $env:DIR -TestCertificate:($env:TEST -eq 'true')
+          if ($env:TEST -eq 'true') { return }
+          $thumbprint = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 "$env:DIR\Capta-signing.cer").Thumbprint
+          if (-not (Get-Content README.md -Raw).Contains($thumbprint)) { throw "README.md does not show the certificate's thumbprint, $thumbprint." }
+
+      - name: Check it starts, keeps running and closes with --quit
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          Expand-Archive "$env:DIR\Capta-$env:VERSION-win-x64.zip" C:\try
+          $exe = "C:\try\Capta-$env:VERSION-win-x64\Capta.exe"
+          $capta = Start-Process $exe -PassThru
+          Start-Sleep 15
+          $log = Get-Content "$env:LOCALAPPDATA\Capta\capta.log"; $log
+          if ($capta.HasExited) { throw 'Capta stopped.' }
+          if (-not ($log -match 'Tray icon')) { throw 'Capta never got as far as its tray icon.' }
+          if ($log -match '\[ERROR\]') { throw 'Capta logged an error.' }
+          Start-Process $exe '--quit' -Wait
+          if (-not $capta.WaitForExit(20000)) { throw '--quit did not close it.' }
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          ./tools/New-ReleaseNotes.ps1 -Version $env:VERSION -ReleaseDir $env:DIR
+          Get-Content "$env:DIR\notes.md" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Attest build provenance
+        if: env.TAGGED == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: ${{ env.DIR }}\Capta-${{ steps.ver.outputs.version }}-win-x64.zip
+
+      - name: Keep the files
+        uses: actions/upload-artifact@v7
+        with:
+          name: capta-release
+          path: out/
+          retention-days: 7
+
+      - name: Make the draft release (tags only)
+        if: env.TAGGED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          gh release create "v$env:VERSION" --verify-tag --draft --title "Capta $env:VERSION" --notes-file "$env:DIR\notes.md" `
+            "$env:DIR\Capta-$env:VERSION-win-x64.zip" "$env:DIR\SHA256SUMS.txt" "$env:DIR\Capta-signing.cer" "$env:DIR\integra-app.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not make the draft release.' }
+
+  # The package for the Microsoft Store (docs/store-submission.md), x64 + ARM64 and unsigned: Microsoft signs it. Windows
+  # won't install it as it is, so it is never put on a release.
+  store-package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build the bundle
         run: >
           msbuild src\Capta\Capta.csproj -restore -m -p:Configuration=Release -p:Platform=x64
           -p:GenerateAppxPackageOnBuild=true -p:UapAppxPackageBuildMode=StoreUpload
           -p:AppxBundle=Always "-p:AppxBundlePlatforms=x64|arm64" -p:AppxPackageSigningEnabled=false -v:minimal
-
-      - name: Collect the bundle
+      - name: Collect it
         shell: pwsh
         run: |
-          $bundle = Get-ChildItem src\Capta\bin -Recurse -Filter *.msixbundle |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $bundle = Get-ChildItem src\Capta\bin -Recurse -Filter *.msixbundle | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $bundle) { throw 'The build produced no .msixbundle.' }
-          ./tools/Test-PackageLicense.ps1 -Bundle $bundle.FullName   # fails the release when LICENSE.txt is missing
+          ./tools/Test-PackageLicense.ps1 -Bundle $bundle.FullName   # fails when LICENSE.txt is missing
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $bundle.FullName dist\
-          '{0}: {1:N1} MB' -f $bundle.Name, ($bundle.Length / 1MB)
-
-      - name: Upload the unsigned bundle
-        id: upload
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
-          name: capta-unsigned-msixbundle
+          name: capta-store-package
           path: dist/*.msixbundle
           if-no-files-found: error
-
-  # Inactive until SignPath Foundation has approved the project and docs/releasing.md has been followed:
-  # it needs the SIGNPATH_ORGANIZATION_ID variable and the SIGNPATH_API_TOKEN secret. Every signing request
-  # then waits for the approver in SignPath before the signed package is attached to the (draft) release.
-  sign:
-    needs: package
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    permissions:
-      contents: write   # attach the signed package to the release
-      actions: read     # SignPath reads this run's job details to verify where the package came from
-    steps:
-      - name: Submit the signing request and wait for approval
-        uses: signpath/github-action-submit-signing-request@v2
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: capta
-          signing-policy-slug: release-signing
-          github-artifact-id: ${{ needs.package.outputs.artifact-id }}
-          wait-for-completion: true
-          wait-for-completion-timeout-in-seconds: 14400
-          output-artifact-directory: signed
-
-      - name: Attach the signed bundle to the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --title "Capta ${TAG#v}" \
-              --notes "See CHANGELOG.md. Free code signing provided by SignPath.io, certificate by SignPath Foundation."
-          fi
-          gh release upload "$TAG" signed/*.msixbundle --repo "$GITHUB_REPOSITORY" --clobber
-
-  # A Windows setup program (Capta-Setup-<version>-x64.exe) for people who aren't on the Store and until the
-  # SignPath-signed bundle exists. It's self-signed with a certificate made on this runner for this build only:
-  # the private key disappears with the runner, so the certificate can't sign anything later, and each release
-  # carries its own. The setup trusts that certificate on the user's PC and installs the bundle. Windows
-  # SmartScreen will warn about the (unsigned) setup program. See docs/releasing.md.
-  installer:
-    runs-on: windows-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write   # attach the setup program to the draft release (tags only)
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-
-      - uses: microsoft/setup-msbuild@v3
-
-      - name: Build and self-sign the bundle (x64)
-        shell: pwsh
-        # The repository's one signing certificate when both secrets exist (docs/releasing.md); otherwise a
-        # throwaway certificate for this release.
-        env:
-          CAPTA_SIGNING_PFX: ${{ secrets.CAPTA_SIGNING_PFX }}
-          CAPTA_SIGNING_PFX_PASSWORD: ${{ secrets.CAPTA_SIGNING_PFX_PASSWORD }}
-        run: ./tools/selfsign/Build-SelfSigned.ps1 -SkipInstall -OutputDir "$env:RUNNER_TEMP\selfsigned"
-
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup --no-progress -y
-
-      - name: Build the setup program
-        shell: pwsh
-        run: |
-          [xml]$manifest = Get-Content src\Capta\Package.appxmanifest -Raw
-          $version = ([version]$manifest.Package.Identity.Version).ToString(3)
-          $dir = Join-Path $env:RUNNER_TEMP 'selfsigned'
-          $bundle = Get-ChildItem $dir -Filter *.msixbundle | Select-Object -First 1
-          if (-not $bundle) { throw 'No signed bundle.' }
-          $out = (New-Item -ItemType Directory -Force dist).FullName   # absolute: ISCC reads a relative /O from the script's folder
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "/DPackageName=$($manifest.Package.Identity.Name)" `
-            "/DBundlePath=$($bundle.FullName)" "/DCertPath=$dir\Capta-selfsigned.cer" "/O$out" installer\Capta.iss
-          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed.' }
-          Copy-Item "$dir\Capta-selfsigned.cer" dist\
-          Get-ChildItem dist | ForEach-Object { '{0}: {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
-
-      # The real 1.1.4, running, updated by this setup: it must quit by itself and keep its data.
-      - name: Update a running Capta 1.1.4 (informational)
-        continue-on-error: true
-        shell: pwsh
-        env:
-          CI: 'true'
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
-          gh release download v1.1.4 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
-          Start-Process (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -ArgumentList $quiet -Wait
-          $old = Get-AppxPackage StephenStirling.Capta
-          "Before: $($old.PackageFullName)"
-          Start-Process "shell:AppsFolder\$($old.PackageFamilyName)!App"
-          Start-Sleep 15
-          $capta = Get-Process Capta
-          $state = "$env:LOCALAPPDATA\Packages\$($old.PackageFamilyName)\LocalState"
-          Set-Content "$state\kept.txt" 'kept'
-          $setup = Get-ChildItem dist -Filter Capta-Setup-*.exe | Select-Object -First 1
-          $process = Start-Process $setup.FullName -ArgumentList $quiet -Wait -PassThru
-          "Setup exit code: $($process.ExitCode)"
-          Get-Content "$env:TEMP\Capta-Setup.log" -ErrorAction SilentlyContinue
-          Get-Content "$state\capta.log"
-          $new = Get-AppxPackage StephenStirling.Capta
-          "After: $($new.PackageFullName)"
-          if ($process.ExitCode -ne 0) { throw 'Setup failed.' }
-          if (-not $capta.HasExited) { throw 'The old Capta is still running.' }
-          if ([version]$new.Version -le [version]$old.Version) { throw 'Capta was not updated.' }
-          if (-not (Test-Path "$state\kept.txt")) { throw 'The update deleted Capta''s data.' }
-
-      # A runner is an elevated session, so this exercises the whole setup. It's informational: a runner
-      # isn't a desktop, so a failure here doesn't fail the run.
-      - name: Try the setup program (informational)
-        continue-on-error: true
-        shell: pwsh
-        env:
-          CI: 'true'
-        run: |
-          $setup = Get-ChildItem dist -Filter Capta-Setup-*.exe | Select-Object -First 1
-          $process = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
-          'Setup exit code: {0}' -f $process.ExitCode
-          Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 20 -ErrorAction SilentlyContinue
-          '--- Capta-Setup.log (what the helper script reported) ---'
-          Get-Content "$env:TEMP\Capta-Setup.log" -ErrorAction SilentlyContinue
-          Get-AppxPackage StephenStirling.Capta | Format-List Name, Version, PackageFullName
-          if ($process.ExitCode -ne 0 -or -not (Get-AppxPackage StephenStirling.Capta)) { throw 'The setup program did not install Capta.' }
-
-      - name: Upload the setup program
-        uses: actions/upload-artifact@v7
-        with:
-          name: capta-setup
-          path: dist/*
-          if-no-files-found: error
-
-      - name: Attach to the draft release (tags only)
-        # A tag push, or nightly-release.yml starting this workflow on a tag (its own tag push can't start workflows).
-        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/tags/v') }}
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          $notes = @"
-          See [CHANGELOG.md](https://github.com/stephenstirling/capta/blob/main/CHANGELOG.md).
-
-          **Installing:** download ``Capta-Setup-*-x64.exe`` and run it. Windows will warn that it's from an unrecognised publisher (SmartScreen: *More info*, then *Run anyway*), because the setup program isn't signed by a certificate Windows already trusts. Setup adds this release's one-time certificate to the PC's Trusted People store and installs Capta for your account. The certificate was made by the build and its key was discarded, so it can't sign anything else. Remove it later with the commands in docs/selfsigned-install.md.
-
-          Signed releases will come through SignPath Foundation or the Microsoft Store; see the README.
-          "@
-          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --draft --title "Capta $($env:TAG.TrimStart('v'))" --notes $notes
-            if ($LASTEXITCODE -ne 0) { gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null; if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' } }
-          }
-          gh release upload $env:TAG (Get-ChildItem dist | ForEach-Object FullName) --repo $env:GITHUB_REPOSITORY --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Could not attach the files to the release.' }

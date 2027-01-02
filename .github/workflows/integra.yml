@@ -1,0 +1,75 @@
+# What Integra does when Capta 1.2.0 is released (tools/Test-Integra.ps1): Integra's own install code, as released and from
+# its 0.6.0 branch, updates a real running Capta 1.1.5 to 1.2.0, then to 1.2.1, goes back one version and uninstalls it.
+name: Capta in Integra
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/Capta/Services/**', 'src/Capta/Program.cs', 'integra-app.json', 'tools/**', '.github/workflows/integra.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    strategy:
+      matrix:
+        version: ['1.2.0', '1.2.1']
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-msbuild@v3
+      - name: Build and sign with a throwaway certificate
+        shell: pwsh
+        run: |
+          ./tools/Build-Release.ps1 -Version '${{ matrix.version }}' -OutDir "$env:RUNNER_TEMP\release" -TestCertificate
+          ./tools/New-IntegraManifest.ps1 -Version '${{ matrix.version }}' -Tag 'v${{ matrix.version }}' -Repo stephenstirling/capta -ReleaseDir "$env:RUNNER_TEMP\release" -TestCertificate
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.version }}
+          path: ${{ runner.temp }}/release
+          retention-days: 7
+
+  integra:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: '0.5.18', ref: 'v0.5.18' }
+          - { name: '0.6.0', ref: 'integra-0.6.0' }
+          - { name: '0.6.0 with the change', ref: 'integra-0.6.0', change: true }
+    name: Integra ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: stephenstirling/integra
+          ref: ${{ matrix.ref }}
+          path: integra
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v7
+        with: { name: release-1.2.0, path: releases/1.2.0 }
+      - uses: actions/download-artifact@v7
+        with: { name: release-1.2.1, path: releases/1.2.1 }
+      - name: Update Capta as Integra does
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.1.5 --repo $env:GITHUB_REPOSITORY --pattern '*-x64.exe' --dir "$env:RUNNER_TEMP\old"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download Capta 1.1.5.' }
+          Move-Item integra ..\integra-source   # inside Capta's folder it would take on Capta's build settings
+          ./tools/Test-Integra.ps1 -Integra (Resolve-Path ..\integra-source).Path -Releases "$pwd\releases" -Setup (Get-ChildItem "$env:RUNNER_TEMP\old\*.exe").FullName -CatalogChange:$${{ matrix.change || false }}

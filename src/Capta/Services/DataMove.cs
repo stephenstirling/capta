@@ -20,6 +20,9 @@ public interface IOldCapta
 
     /// <summary>Removes the package for this user, with its data. Needs no administrator.</summary>
     void Remove();
+
+    /// <summary>Going back: replaces its settings, Recent captures and startup choice by these.</summary>
+    void Restore(IReadOnlyDictionary<string, object> settings, string recentFolder, bool startWithWindows);
 }
 
 public enum MoveOutcome
@@ -51,13 +54,20 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
     private const string RecentName = "Recent";
     private const string SettingsName = "settings.json";
 
-    public enum Stage { Moving, Moved, Fresh }
+    public enum Stage
+    {
+        Moving, Moved, Fresh,
+        /// <summary>The user went back to 1.1. Only opening this Capta again moves again.</summary>
+        WentBack,
+    }
 
     public sealed record State
     {
         public Stage Stage { get; init; }
         public string? FromVersion { get; init; }
         public DateTimeOffset MovedAt { get; init; }
+        /// <summary>Windows was asked to remove the old package, so what is left of its data may be incomplete.</summary>
+        public bool Removing { get; init; }
         public bool OldRemoved { get; init; }
         public bool TookCapture { get; init; }
         public bool BackupDeleted { get; init; }
@@ -113,10 +123,20 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         if (old is not null)
         {
             if (old.Close() != CloseResult.Closed) return false; // next start
-            if (!BackupMatches(old)) TakeBackup(old, now);
-            old.Remove();
+            // Not after a removal that was cut off (a power loss): half-deleted data must never replace the good backup.
+            if (!state.Removing && !BackupMatches(old)) TakeBackup(old, now);
+            WriteState(state = state with { Removing = true });
+            try
+            {
+                old.Remove();
+            }
+            catch
+            {
+                if (BackupMatches(old)) WriteState(state with { Removing = false }); // refused, and nothing is gone
+                throw;
+            }
         }
-        WriteState(state with { OldRemoved = true });
+        WriteState(state with { Removing = false, OldRemoved = true });
         return true;
     }
 
@@ -136,6 +156,39 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
         if (Directory.Exists(Backup)) Directory.Delete(Backup, recursive: true);
         WriteState(state with { BackupDeleted = true });
         return true;
+    }
+
+    /// <summary>Whether there is an old Capta that should be moved or removed without waiting for the user to open Capta.</summary>
+    public bool IsDue(bool oldInstalled) =>
+        oldInstalled && ReadState() is null or { Stage: Stage.Moving } or { Stage: Stage.Moved, OldRemoved: false };
+
+    public bool WentBack => ReadState() is { Stage: Stage.WentBack };
+
+    public bool CanGoBack => ReadState() is { Stage: Stage.Moved, BackupDeleted: false } && ReadInfo(Backup) is not null;
+
+    /// <summary>
+    /// Gives an installed 1.1.x its data back from the backup, which stays. This Capta's own settings and captures are
+    /// kept in a folder of their own, because moving again replaces them. Not Closed: nothing was changed.
+    /// </summary>
+    public CloseResult GoBack(IOldCapta old, DateTimeOffset now)
+    {
+        if (!CanGoBack) throw new InvalidOperationException("There is no backup to go back to.");
+        var close = old.Close();
+        if (close != CloseResult.Closed) return close;
+
+        var kept = Path.Combine(folder, $"before-going-back-{now:yyyyMMdd-HHmmss}");
+        CopyFolder(Path.Combine(folder, RecentName), Path.Combine(kept, RecentName));
+        if (File.Exists(Path.Combine(folder, SettingsName))) CopyFile(Path.Combine(folder, SettingsName), Path.Combine(kept, SettingsName));
+
+        var info = ReadInfo(Backup)!;
+        var settings = JsonSettingsStore.Read(Path.Combine(Backup, SettingsName));
+        var recent = Path.Combine(Backup, RecentName);
+        old.Restore(settings, recent, info.StartWithWindows);
+        if (!SameSettings(settings, Supported(old.ReadSettings())) || !SameFiles(recent, old.RecentFolder))
+            throw new IOException("What the old Capta has now does not match the backup.");
+        setStartWithWindows(false);
+        WriteState(ReadState()! with { Stage = Stage.WentBack });
+        return CloseResult.Closed;
     }
 
     private void TakeBackup(IOldCapta old, DateTimeOffset now)
@@ -199,7 +252,16 @@ public sealed class DataMove(string folder, Action<bool> setStartWithWindows)
     private static void CopyFolder(string from, string to)
     {
         Directory.CreateDirectory(to);
-        foreach (var file in Files(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true);
+        foreach (var file in Files(from)) CopyFile(file, Path.Combine(to, Path.GetFileName(file)));
+    }
+
+    /// <summary>On the disk when this returns, not only in Windows' memory: the old package goes soon after.</summary>
+    private static void CopyFile(string from, string to)
+    {
+        using var source = File.OpenRead(from);
+        using var target = File.Create(to);
+        source.CopyTo(target);
+        target.Flush(flushToDisk: true);
     }
 
     /// <summary>The same names and the same bytes. A damaged capture is moved as it is.</summary>

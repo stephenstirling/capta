@@ -14,6 +14,14 @@ public static partial class AppFolders
     /// <summary>Whether this is Capta's package (the Store edition), not the plain program.</summary>
     public static bool IsPackaged { get; } = HasPackage();
 
+    /// <summary>
+    /// "Capta Preview" (tools/Build-Program.ps1 -Preview): runs beside the user's Capta to try a change. Its own folder,
+    /// no shortcuts, no start with Windows, no move from 1.1, no update check.
+    /// </summary>
+    public static bool IsPreview { get; } = !IsPackaged && IsProcess("CaptaPreview.exe");
+
+    public static string AppName => IsPreview ? "Capta Preview" : "Capta";
+
     /// <summary>Settings (plain program), Recent captures and the log.</summary>
     public static string Data { get; } = IsPackaged ? ApplicationData.Current.LocalFolder.Path : PlainDataFolder();
 
@@ -22,20 +30,21 @@ public static partial class AppFolders
     {
         if (IsPackaged)
             return await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(name, CreationCollisionOption.OpenIfExists);
-        return await StorageFolder.GetFolderFromPathAsync(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Capta", name)).FullName);
+        return await StorageFolder.GetFolderFromPathAsync(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), AppName, name)).FullName);
     }
 
     /// <summary>Only Capta itself uses the real folder: the unit tests compile this file too, and must not touch it.</summary>
     private static string PlainDataFolder()
     {
-        var isCapta = string.Equals(Path.GetFileName(Environment.ProcessPath), "Capta.exe", StringComparison.OrdinalIgnoreCase);
-        var folder = isCapta
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Capta")
+        var folder = IsPreview || IsProcess("Capta.exe")
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName)
             : Path.Combine(Path.GetTempPath(), "Capta.Other");
         try { Directory.CreateDirectory(folder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* whoever needs it reports it */ }
         return folder;
     }
+
+    private static bool IsProcess(string exe) => string.Equals(Path.GetFileName(Environment.ProcessPath), exe, StringComparison.OrdinalIgnoreCase);
 
     private static unsafe bool HasPackage()
     {
